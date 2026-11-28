@@ -1,7 +1,7 @@
 # Development Progress
 
 Single source of truth for step status. Read before every step, update after
-(CLAUDE.md rule W3). Last updated: 2026-11-28 (Step 0.4).
+(CLAUDE.md rule W3). Last updated: 2026-11-28 (Step 0.5).
 
 ## Completed steps
 
@@ -10,35 +10,35 @@ Single source of truth for step status. Read before every step, update after
 | 0.1 | Repository discovery and progress tracker | Partially Completed | 2026-11-28 | Docs created. Gap: Phases 0-14 step list not available (see Blockers B-1). Not committed yet. |
 | 0.2 | Re-verify and extend external facts | Completed | 2026-11-28 | EXTERNAL_FACTS.md rebuilt: sections A-E. Kite + NSE rows from owner-pasted official pages; rest from web search (marked by strength). Every item has a row or NOT VERIFIED + question. Done out of order (after 0.3) because of B-3. |
 | 0.3 | Requirement analysis and traceability matrix | Completed | 2026-11-28 | docs/REQUIREMENT_ANALYSIS.md: 77 requirements in 9 groups, matrix, 12 proposed extras. Benchmark comparison pending Part A (B-2). Not committed yet. |
-| 0.4 | Security and compliance analysis | Completed | 2026-11-28 | SECURITY_ANALYSIS.md (STRIDE, 74 threats, all with mitigations) + COMPLIANCE_ANALYSIS.md (7 areas). Open decisions D6, D7, U-18..U-23. Not committed yet. |
+| 0.4 | Security and compliance analysis | Completed | 2026-11-28 | SECURITY_ANALYSIS.md (STRIDE, 74 threats, all with mitigations) + COMPLIANCE_ANALYSIS.md (7 areas). Open decisions D6, D7, U-18..U-23. Committed 6d401ff (frontend) / 2d4c666 (backend). |
+| 0.5 | Gap analysis and roadmap | Completed | 2026-11-28 | GAP_ANALYSIS.md (28 gaps) + DEVELOPMENT_ROADMAP.md (Phases 0-14, agent-proposed). Roadmap approved 2026-11-28 (owner-delegated). |
 
 ## Current step
 
-Steps 0.1-0.4 done - waiting for owner review and next step. Nothing committed yet (owner approval needed).
+Phase 0 complete (0.1-0.5); roadmap approved. Next: Step 1.1 - starts only when the owner gives the step (W1).
 
 ## Pending steps
 
-The full step list ("the pack") has NOT been provided to this session.
-The step numbers below are the only ones referenced in material received so
-far. Everything marked "unknown" must be filled from the pack - not invented.
+From docs/DEVELOPMENT_ROADMAP.md (agent-proposed in Step 0.5; APPROVED 2026-11-28,
+owner-delegated). Full goals, dependencies, risks and estimates are in that file.
 
-| Phase | Steps known | Source of reference |
+| Phase | Name | Steps |
 |---|---|---|
-| 0 | 0.1, 0.2, 0.3, 0.4 known; others unknown | Step prompts |
-| 1 | unknown | - |
-| 2 | unknown | - |
-| 3 | unknown | - |
-| 4 | 4.2 (Kite login flow), 4.4 (Kite REST rate limits); others unknown | EXTERNAL_FACTS.md |
-| 5 | 5.3 (Kite WebSocket); others unknown | EXTERNAL_FACTS.md |
-| 6 | unknown | - |
-| 7 | unknown | - |
-| 8 | unknown | - |
-| 9 | unknown | - |
-| 10 | unknown | - |
-| 11 | unknown | - |
-| 12 | unknown | - |
-| 13 | unknown | - |
-| 14 | unknown | - |
+| 0 | Discovery and analysis | 0.1, 0.2, 0.3, 0.4, 0.5 |
+| 1 | Foundation | 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7 |
+| 2 | Backend auth core | 2.1, 2.2, 2.3, 2.4, 2.5 |
+| 3 | Backend account management | 3.1, 3.2, 3.3, 3.4, 3.5, 3.6 |
+| 4 | Kite connection | 4.1, 4.2, 4.3, 4.4, 4.5 |
+| 5 | Market data | 5.1, 5.2, 5.3, 5.4, 5.5 |
+| 6 | Analytics engine | 6.1, 6.2, 6.3, 6.4, 6.5 |
+| 7 | UI shell and states | 7.1, 7.2, 7.3, 7.4 |
+| 8 | Chain and analytics UI | 8.1, 8.2, 8.3, 8.4, 8.5 |
+| 9 | Settings and account integration | 9.1, 9.2, 9.3, 9.4 |
+| 10 | AI (Gemini) | 10.1, 10.2, 10.3, 10.4 |
+| 11 | Advanced I | 11.1, 11.2 |
+| 12 | Advanced II | 12.1, 12.2, 12.3, 12.4 |
+| 13 | Compliance deliverables and hardening | 13.1, 13.2, 13.3, 13.4 |
+| 14 | Operations and release | 14.1, 14.2, 14.3, 14.4, 14.5 |
 
 ## Requirements status
 
@@ -68,7 +68,7 @@ None (no code yet).
 
 | ID | Blocker | Impact | Needs |
 |---|---|---|---|
-| B-1 | Step roadmap (Phases 0-14 with step numbers) not provided | Pending steps list is incomplete | Owner to paste the pack's roadmap |
+| B-1 | Original step pack not provided | Roadmap is agent-proposed (DEVELOPMENT_ROADMAP.md) | RESOLVED 2026-11-28 - proposed roadmap approved (owner-delegated) |
 | B-2 | PART A (benchmark / competing product) not provided | EXTERNAL_FACTS "Competing product" row points to missing content; REQUIREMENT_ANALYSIS section 11 is not a benchmark comparison yet | Owner to paste PART A |
 | B-3 | Session network policy blocks kite.trade, ai.google.dev, developer.chrome.com, sebi.gov.in, NSE archives | Facts can only come from owner-pasted pages or search snippets | Workaround in use (owner pastes pages; search allowed). Not blocking now |
 | B-4 | Kite redirect to `https://<extension-id>.chromiumapp.org/` not yet tested | Phase 4 cannot be finalised | Owner agreed to test with a real Kite app |
@@ -90,6 +90,8 @@ None (no code yet).
 | 2026-11-28 | JWT signing ES256 (ADR-007) | Owner | ADR-007 |
 | 2026-11-28 | No kite.zerodha.com content script in first release (ADR-008) | Owner | ADR-008 |
 | 2026-11-28 | Commit and push Steps 0.1-0.4 docs to frontend and backend | Owner | - |
+| 2026-11-28 | Roadmap (DEVELOPMENT_ROADMAP.md) approved; commit and push Step 0.5 | Owner (delegated to agent) | G-19, B-1 |
+| 2026-11-28 | Kite redirect test: owner does a quick console check now, full login test at Step 4.2 | Agent recommendation | B-4 |
 
 Formal ADRs go in docs/DECISIONS.md.
 
@@ -163,5 +165,7 @@ WebSocket URL/limits/packet layout, instruments CSV, quote limits (official page
 | 2026-11-28 | 0.3 | Application tests | - | Not executed (no code exists) |
 | 2026-11-28 | 0.2 | Application tests | - | Not executed (no code exists) |
 | 2026-11-28 | 0.4 | Application tests | - | Not executed (no code exists) |
+| 2026-11-28 | 0.5 | Application tests | - | Not executed (no code exists) |
+| 2026-11-28 | 0.5 | Document completeness | awk/grep: gap rows have 10 cells; every roadmap step has an estimate | Passed: 28/28 gaps complete; 70/70 steps estimated |
 | 2026-11-28 | 0.4 | Document completeness | awk check: every T- row has 6 cells and a non-empty mitigation | Passed: 74/74 threats have a mitigation |
 | 2026-11-28 | 0.3 | Document completeness | awk field-count check over REQUIREMENT_ANALYSIS.md | Passed: 77/77 requirements have all 12 fields; matrix has 77 rows |

@@ -71,7 +71,7 @@ None (no code yet).
 | B-1 | Original step pack not provided | Roadmap is agent-proposed (DEVELOPMENT_ROADMAP.md) | RESOLVED 2026-11-28 - proposed roadmap approved (owner-delegated) |
 | B-2 | PART A (benchmark / competing product) not provided | EXTERNAL_FACTS "Competing product" row points to missing content; REQUIREMENT_ANALYSIS section 11 is not a benchmark comparison yet | Owner to paste PART A |
 | B-3 | Session network policy blocks kite.trade, ai.google.dev, developer.chrome.com, sebi.gov.in, NSE archives | Facts can only come from owner-pasted pages or search snippets | Workaround in use (owner pastes pages; search allowed). Not blocking now |
-| B-4 | Kite redirect to `https://<extension-id>.chromiumapp.org/` not yet tested | Phase 4 cannot be finalised | Owner agreed to test with a real Kite app |
+| B-4 | PARTIALLY RESOLVED 2026-11-28: Kite console accepts the chromiumapp.org redirect format (owner test); IP whitelist field is mandatory (IPv4 entered) | End-to-end login + data calls from a non-whitelisted IP still to test | Step 4.2 |
 
 ## Decisions log
 
@@ -144,7 +144,8 @@ WebSocket URL/limits/packet layout, instruments CSV, quote limits (official page
 
 | Fact | Status | Needed before |
 |---|---|---|
-| Kite accepts chromiumapp.org redirect | NOT VERIFIED - owner test (B-4) | Phase 4 finalised |
+| Kite chromiumapp.org redirect: console accepts format; end-to-end login untested | Partially verified (owner test) | Step 4.2 |
+| Data/WebSocket calls from a non-whitelisted IP | NOT VERIFIED (IP field mandatory in console) | Step 4.2 |
 | Rate-limit scope (/quote/ltp, /quote/ohlc; per key or user) | NOT VERIFIED | Step 4.4 |
 | WebSocket byte order; index ltp packet size | NOT VERIFIED | Step 5.3 |
 | Historical max range per request | NOT VERIFIED | Historical feature |

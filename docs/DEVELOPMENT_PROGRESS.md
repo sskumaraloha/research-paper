@@ -1,7 +1,7 @@
 # Development Progress
 
 Single source of truth for step status. Read before every step, update after
-(CLAUDE.md rule W3). Last updated: 2026-11-28 (Step 1.1).
+(CLAUDE.md rule W3). Last updated: 2026-11-28 (Step 1.2).
 
 ## Completed steps
 
@@ -12,11 +12,12 @@ Single source of truth for step status. Read before every step, update after
 | 0.3 | Requirement analysis and traceability matrix | Completed | 2026-11-28 | docs/REQUIREMENT_ANALYSIS.md: 77 requirements in 9 groups, matrix, 12 proposed extras. Benchmark comparison pending Part A (B-2). Not committed yet. |
 | 0.4 | Security and compliance analysis | Completed | 2026-11-28 | SECURITY_ANALYSIS.md (STRIDE, 74 threats, all with mitigations) + COMPLIANCE_ANALYSIS.md (7 areas). Open decisions D6, D7, U-18..U-23. Committed 6d401ff (frontend) / 2d4c666 (backend). |
 | 0.5 | Gap analysis and roadmap | Completed | 2026-11-28 | GAP_ANALYSIS.md (28 gaps) + DEVELOPMENT_ROADMAP.md (Phases 0-14, agent-proposed). Roadmap approved 2026-11-28 (owner-delegated). |
-| 1.1 | System architecture and ADRs (owner's pack) | Completed | 2026-11-28 | SYSTEM_DESIGN.md (component diagram with trust boundaries + A1, 3 sequence diagrams, context explanations) + ADR-009..018 in DECISIONS.md. Not committed yet. |
+| 1.1 | System architecture and ADRs (owner's pack) | Completed | 2026-11-28 | SYSTEM_DESIGN.md (component diagram with trust boundaries + A1, 3 sequence diagrams, context explanations) + ADR-009..018 in DECISIONS.md. Committed d8b1f0b / ddbdb9c. |
+| 1.2 | Authentication and account design (owner's pack) | Completed | 2026-11-28 | AUTH_DESIGN.md: config, data model, 9 flows, 24 endpoints (17 from the owner list + 7 for MFA/Google/email confirm; reauth proposed), token design + rotation, extension storage + residual risk, Google, TOTP, deletion/export, CORS/CSRF, rate limits, 7 sequence diagrams. ADR-019. Not committed yet. |
 
 ## Current step
 
-Step 1.1 done (owner's pack). Waiting for owner review and the next step (W1). Not committed yet.
+Step 1.2 done (owner's pack). Waiting for owner review and the next step (W1). Not committed yet.
 
 ## Pending steps
 
@@ -93,6 +94,7 @@ None (no code yet).
 | 2026-11-28 | Commit and push Steps 0.1-0.4 docs to frontend and backend | Owner | - |
 | 2026-11-28 | Roadmap (DEVELOPMENT_ROADMAP.md) approved; commit and push Step 0.5 | Owner (delegated to agent) | G-19, B-1 |
 | 2026-11-28 | Kite redirect test: owner does a quick console check now, full login test at Step 4.2 | Agent recommendation | B-4 |
+| 2026-11-28 | Backend token storage in extension: access in memory + storage.session, refresh in storage.local (ADR-019) | Owner (Step 1.2) | ADR-019 |
 | 2026-11-28 | Stack + library ADRs: ADR-009 React 18/Vite/TS, ADR-010 Java 21/Boot 3.5/MySQL 8.4/Maven, ADR-011 CRXJS, ADR-012 zustand + TanStack Query, ADR-013 visx, ADR-014 idb, ADR-015 Spring resource server (Nimbus), ADR-016 BIGINT PK + UUIDv7 public_id, ADR-017 SMTP + Mailpit (provider proposed), ADR-018 Bucket4j in-process | Agent (Step 1.1) | DECISIONS.md |
 
 Formal ADRs go in docs/DECISIONS.md.
@@ -129,7 +131,7 @@ Formal ADRs go in docs/DECISIONS.md.
 | D6 | (Part F) May Kite-derived numbers be sent to Google Gemini (free and/or paid tier)? See COMPLIANCE_ANALYSIS section 5. |
 | D7 | (Part F) SEBI: permitted wording; RA rules, finfluencer rules, 30-day education lag. See COMPLIANCE_ANALYSIS section 7. Links U-10, U-15. |
 | U-18 | RESOLVED -> ADR-007 (ES256). |
-| U-19 | Where to keep the backend refresh token when the vault is locked? |
+| U-19 | RESOLVED -> ADR-019 (refresh token in storage.local, owner's Step 1.2). |
 | U-20 | RESOLVED -> ADR-008 (skip in first release). U-7 still open for ADV-07. |
 | U-21 | Kite Connect terms of use not yet read - third-party use, storage, transmission rules. Owner to paste. |
 | U-22 | Exchange data policies for showing real-time data and derived analytics to the subscriber. |
@@ -137,6 +139,10 @@ Formal ADRs go in docs/DECISIONS.md.
 | U-24 | Keep React 18 (last release 18.3.1, 2024-04-26) or move to React 19 (19.3.1)? ADR-009. |
 | U-25 | Keep Spring Boot 3.5.x (last release 3.5.16, 2026-06-25; free-support status NOT VERIFIED) or move to 4.x (4.2.0)? ADR-010. |
 | U-26 | Share the pack's Phase 1-14 step list so the roadmap follows it. |
+| D4 | (Part F, not provided) Account deletion policy - AUTH_DESIGN section 10 supports IMMEDIATE and GRACE_PERIOD via config. Links U-8. |
+| U-27 | Approve extra endpoint POST /api/v1/auth/reauth (recent authentication for export/sensitive actions)? |
+| U-28 | Common-password deny-list source and size (licence, W8). |
+| U-29 | Verify Google OIDC values and chrome.identity.getAuthToken details before ACC-10. |
 
 ## NOT VERIFIED facts
 
@@ -174,6 +180,8 @@ WebSocket URL/limits/packet layout, instruments CSV, quote limits (official page
 | 2026-11-28 | 0.5 | Application tests | - | Not executed (no code exists) |
 | 2026-11-28 | 1.1 | Application tests | - | Not executed (no code exists) |
 | 2026-11-28 | 1.1 | Mermaid render check | node check.js (mermaid 11.17.2 in headless Chromium via Playwright) | Passed after fix: 4/4 diagrams render (first run: 3 parse errors - reserved word OFF, semicolons in messages) |
+| 2026-11-28 | 1.2 | Application tests | - | Not executed (no code exists) |
+| 2026-11-28 | 1.2 | Mermaid render check | node check.js (mermaid 11.17.2, headless Chromium) | Passed: 7/7 diagrams render on first run |
 | 2026-11-28 | 1.1 | ADR completeness | python check: Context, Options, Decision, Date present | Passed: ADR-009..018 all complete (2-3 options each) |
 | 2026-11-28 | 0.5 | Document completeness | awk/grep: gap rows have 10 cells; every roadmap step has an estimate | Passed: 28/28 gaps complete; 70/70 steps estimated |
 | 2026-11-28 | 0.4 | Document completeness | awk check: every T- row has 6 cells and a non-empty mitigation | Passed: 74/74 threats have a mitigation |

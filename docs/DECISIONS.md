@@ -608,3 +608,30 @@ forgot-password, resend, refresh.
    avoiding Redis (availability for MySQL NOT VERIFIED - check then).
 3. Optionally add coarse per-IP limits at the reverse proxy as a first line.
 4. Limits are lost on restart in option 1 - acceptable (short windows).
+
+## ADR-019: Extension storage of backend tokens
+
+- **Date:** 2026-11-28
+- **Status:** Accepted (owner, Step 1.2 prompt)
+
+### Context
+U-19: where the extension keeps the backend access and refresh tokens.
+The service worker can be killed at any time; users expect to stay signed in
+after a browser restart.
+
+### Options
+1. Access token in memory + storage.session; refresh token in storage.local (plain).
+2. Both in storage.session only - user must sign in after every browser restart.
+3. Refresh token encrypted with the Kite vault key - only works for users who
+   created a vault and unlocked it; account is optional and independent (ADR-003).
+
+### Decision
+Option 1 (specified by the owner in Step 1.2).
+
+### Consequences
+- Residual risk: refresh token is on disk in the browser profile, readable by
+  malware or anyone copying the profile (not by websites or other extensions).
+- Mitigations (AUTH_DESIGN.md section 6): rotation on every refresh with reuse
+  detection, 7-day idle and 30-day absolute family lifetime, sessions screen and
+  logout-all, re-authentication for sensitive actions, security emails.
+- Option 3 may be added later as an opt-in hardening (new ADR).

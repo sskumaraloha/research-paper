@@ -126,7 +126,7 @@ exist ONLY in the user's browser.
 | Vault derived key | Non-extractable CryptoKey in memory; session material in storage.session | Until auto-lock or restart | n/a |
 | Instruments, OI snapshots, paper journal | IndexedDB (extension origin) | Retention from config | No (market data on the user's disk; not secret) |
 | Preferences | chrome.storage.local (+ backend copy if signed in) | Until changed | No (non-sensitive, allow-listed) |
-| Backend access/refresh token | storage.session / vault per U-19 | Access short TTL; refresh rotated | Refresh token encrypted if stored durably |
+| Backend access token / refresh token | Access: memory + storage.session. Refresh: storage.local (ADR-019) | Access 15 min; refresh rotated every use, 7 d idle / 30 d absolute | No (refresh token on disk - residual risk in AUTH_DESIGN.md section 6) |
 | Account data, consent, sessions, security events | MySQL | Per retention policy (U-8) | At rest per hosting (U-11) |
 
 ## 3. Message flows

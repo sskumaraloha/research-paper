@@ -101,7 +101,7 @@ marked `[TA]` (technical assumption) or `NOT VERIFIED`.
 |---|---|---|---|---|---|
 | T-AUTH-01 | I | Account enumeration via register, login, forgot-password or change-email responses or timing. | Medium | Identical response bodies/status for existing and non-existing emails; constant-work path (hash a dummy password when user not found) `[TA]`. | ACC-01, ACC-03, ACC-06, ACC-09 |
 | T-AUTH-02 | S | Credential stuffing / brute force on login. | High | Bucket4j limits per IP and per account (config); progressive throttling instead of hard lockout (avoids lockout DoS, T-AUTH-08); optional TOTP (ACC-11); Argon2 hashing. | B4, ACC-03 |
-| T-AUTH-03 | I | Access/refresh token theft from the extension (XSS, malware). | High | Short access-token TTL (config); refresh tokens rotated with reuse detection; refresh token stored encrypted in the vault when unlocked, otherwise in storage.session `[TA]`; XSS controls (T-EXT-06). | B4, ACC-05 |
+| T-AUTH-03 | I | Access/refresh token theft from the extension (XSS, malware). | High | Short access-token TTL (config); refresh tokens rotated with reuse detection; access token in memory + storage.session, refresh token in storage.local (ADR-019, residual on-disk risk documented in AUTH_DESIGN.md section 6); XSS controls (T-EXT-06). | B4, ACC-05 |
 | T-AUTH-04 | S | Refresh-token replay after theft. | High | Rotation per family; reuse of a used token revokes the family and logs a security event (ACC-05); concurrency-safe update. | ACC-05, ACC-14 |
 | T-AUTH-05 | E | JWT signing key leak lets an attacker mint tokens for any user. | Critical | Key only from environment/secret store, never in repo or logs; ES256 asymmetric signing, private key only in the backend (ADR-007); `kid` header and key rotation procedure; secret scanning in CI. | B4, OPS-04 |
 | T-AUTH-06 | T | JWT algorithm confusion / `alg=none` / missing audience or expiry checks. | High | Library-enforced algorithm allow-list; validate `iss`, `aud`, `exp`, `nbf`; tests with forged tokens. | B4 |
@@ -202,5 +202,5 @@ U-7, U-8, U-9, U-10, U-11, U-12, D6 or the open decisions below.
 | ID | Question |
 |---|---|
 | U-18 | RESOLVED -> ADR-007: ES256 asymmetric signing. |
-| U-19 | Where does the extension keep the backend refresh token when the vault is locked (storage.session only, forcing re-login after browser restart, vs encrypted in vault)? |
+| U-19 | RESOLVED -> ADR-019: refresh token in chrome.storage.local (owner's Step 1.2). |
 | U-20 | RESOLVED -> ADR-008: no content script in the first release; T-CS-01..05 apply only if ADV-08 returns. |

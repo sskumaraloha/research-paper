@@ -1,7 +1,7 @@
 # Development Progress
 
 Single source of truth for step status. Read before every step, update after
-(CLAUDE.md rule W3). Last updated: 2026-11-28 (Step 0.5).
+(CLAUDE.md rule W3). Last updated: 2026-11-28 (Step 1.1).
 
 ## Completed steps
 
@@ -12,10 +12,11 @@ Single source of truth for step status. Read before every step, update after
 | 0.3 | Requirement analysis and traceability matrix | Completed | 2026-11-28 | docs/REQUIREMENT_ANALYSIS.md: 77 requirements in 9 groups, matrix, 12 proposed extras. Benchmark comparison pending Part A (B-2). Not committed yet. |
 | 0.4 | Security and compliance analysis | Completed | 2026-11-28 | SECURITY_ANALYSIS.md (STRIDE, 74 threats, all with mitigations) + COMPLIANCE_ANALYSIS.md (7 areas). Open decisions D6, D7, U-18..U-23. Committed 6d401ff (frontend) / 2d4c666 (backend). |
 | 0.5 | Gap analysis and roadmap | Completed | 2026-11-28 | GAP_ANALYSIS.md (28 gaps) + DEVELOPMENT_ROADMAP.md (Phases 0-14, agent-proposed). Roadmap approved 2026-11-28 (owner-delegated). |
+| 1.1 | System architecture and ADRs (owner's pack) | Completed | 2026-11-28 | SYSTEM_DESIGN.md (component diagram with trust boundaries + A1, 3 sequence diagrams, context explanations) + ADR-009..018 in DECISIONS.md. Not committed yet. |
 
 ## Current step
 
-Phase 0 complete (0.1-0.5); roadmap approved. Next: Step 1.1 - starts only when the owner gives the step (W1).
+Step 1.1 done (owner's pack). Waiting for owner review and the next step (W1). Not committed yet.
 
 ## Pending steps
 
@@ -92,6 +93,7 @@ None (no code yet).
 | 2026-11-28 | Commit and push Steps 0.1-0.4 docs to frontend and backend | Owner | - |
 | 2026-11-28 | Roadmap (DEVELOPMENT_ROADMAP.md) approved; commit and push Step 0.5 | Owner (delegated to agent) | G-19, B-1 |
 | 2026-11-28 | Kite redirect test: owner does a quick console check now, full login test at Step 4.2 | Agent recommendation | B-4 |
+| 2026-11-28 | Stack + library ADRs: ADR-009 React 18/Vite/TS, ADR-010 Java 21/Boot 3.5/MySQL 8.4/Maven, ADR-011 CRXJS, ADR-012 zustand + TanStack Query, ADR-013 visx, ADR-014 idb, ADR-015 Spring resource server (Nimbus), ADR-016 BIGINT PK + UUIDv7 public_id, ADR-017 SMTP + Mailpit (provider proposed), ADR-018 Bucket4j in-process | Agent (Step 1.1) | DECISIONS.md |
 
 Formal ADRs go in docs/DECISIONS.md.
 
@@ -132,6 +134,9 @@ Formal ADRs go in docs/DECISIONS.md.
 | U-21 | Kite Connect terms of use not yet read - third-party use, storage, transmission rules. Owner to paste. |
 | U-22 | Exchange data policies for showing real-time data and derived analytics to the subscriber. |
 | U-23 | DPDP Rules details: breach deadlines, children's data, grievance timelines. |
+| U-24 | Keep React 18 (last release 18.3.1, 2024-04-26) or move to React 19 (19.3.1)? ADR-009. |
+| U-25 | Keep Spring Boot 3.5.x (last release 3.5.16, 2026-06-25; free-support status NOT VERIFIED) or move to 4.x (4.2.0)? ADR-010. |
+| U-26 | Share the pack's Phase 1-14 step list so the roadmap follows it. |
 
 ## NOT VERIFIED facts
 
@@ -167,6 +172,9 @@ WebSocket URL/limits/packet layout, instruments CSV, quote limits (official page
 | 2026-11-28 | 0.2 | Application tests | - | Not executed (no code exists) |
 | 2026-11-28 | 0.4 | Application tests | - | Not executed (no code exists) |
 | 2026-11-28 | 0.5 | Application tests | - | Not executed (no code exists) |
+| 2026-11-28 | 1.1 | Application tests | - | Not executed (no code exists) |
+| 2026-11-28 | 1.1 | Mermaid render check | node check.js (mermaid 11.17.2 in headless Chromium via Playwright) | Passed after fix: 4/4 diagrams render (first run: 3 parse errors - reserved word OFF, semicolons in messages) |
+| 2026-11-28 | 1.1 | ADR completeness | python check: Context, Options, Decision, Date present | Passed: ADR-009..018 all complete (2-3 options each) |
 | 2026-11-28 | 0.5 | Document completeness | awk/grep: gap rows have 10 cells; every roadmap step has an estimate | Passed: 28/28 gaps complete; 70/70 steps estimated |
 | 2026-11-28 | 0.4 | Document completeness | awk check: every T- row has 6 cells and a non-empty mitigation | Passed: 74/74 threats have a mitigation |
 | 2026-11-28 | 0.3 | Document completeness | awk field-count check over REQUIREMENT_ANALYSIS.md | Passed: 77/77 requirements have all 12 fields; matrix has 77 rows |

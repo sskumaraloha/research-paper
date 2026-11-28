@@ -42,6 +42,17 @@ then U3 audit, then STOP for owner approval (W1).
 
 ## Phase 1 - Foundation
 
+**Owner's pack overrides (pack wins):** owner's Step 1.1 = "System architecture
+and ADRs" (done 2026-11-28, docs/SYSTEM_DESIGN.md + ADR-009..018). The rows
+below are the agent's earlier proposal; they will be renumbered to follow the
+owner's pack as its steps arrive (U-26).
+
+| Step | Goal | Branch | Depends on | Risk | Est |
+|---|---|---|---|---|---|
+| 1.1 (owner) | System architecture: component + message-flow diagrams, trust boundaries, ADR-009..018 | F+B | Phase 0 | Low | M |
+
+Agent's earlier proposal (to be renumbered):
+
 | Step | Goal | Branch | Depends on | Risk | Est |
 |---|---|---|---|---|---|
 | 1.1 | Frontend workspace: npm workspaces (`extension/`, `packages/analytics/`, `packages/shared/`), TypeScript strict, ESLint rules (no `any`, no `dangerouslySetInnerHTML`, no raw `console`), Vitest, exact versions + lockfile (W8) | F | Phase 0 approved | Medium - owner new to this tooling | M |

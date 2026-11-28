@@ -261,3 +261,350 @@ Option 2.
 - First-release manifest has no content scripts and no host permission on kite.zerodha.com.
 - Threats T-CS-01..05 do not apply to the first release; re-assess if ADV-08 returns.
 - U-7 is half answered: ADV-08 deferred; ADV-07 (news sentiment) still open.
+
+## ADR-009: Frontend stack - React 18 + Vite + TypeScript (strict)
+
+- **Date:** 2026-11-28
+- **Status:** Accepted (FIXED by owner in CLAUDE.md); version question U-24 open
+
+### Context
+CLAUDE.md fixes the extension stack to React 18 + Vite + TypeScript strict.
+Registry check 2026-11-28 (npm): `react` latest = 19.3.1 (published 2026-11-26);
+latest React 18 = 18.3.1 (published 2024-04-26). Libraries chosen below all
+accept React 18 in their peer dependencies (zustand >=18, jotai >=18,
+@tanstack/react-query ^18||^19, @visx/xychart ^18||^19).
+
+### Options
+1. **React 18.3.1 + Vite + TS strict** (as fixed).
+2. React 19.x + Vite + TS strict.
+3. Other frameworks (Svelte, Preact, Vue) - excluded by owner.
+
+### Decision
+Option 1, because it is fixed by the owner. Reasons it fits: largest ecosystem
+and hiring pool; function components + hooks map well to the "UI only
+displays" model; TypeScript strict gives compile-time safety similar to Java;
+Vite gives fast builds and a plugin for MV3 (ADR-011).
+
+### Consequences
+- React 18 receives no new feature releases (last release 2024-04-26); future
+  libraries may drop React 18. Owner question U-24: keep 18 or move to 19.
+- All dependency versions pinned exactly (W8) when Phase 1 tooling is installed.
+
+## ADR-010: Backend stack - Java 21 + Spring Boot 3.x + MySQL 8 + Maven
+
+- **Date:** 2026-11-28
+- **Status:** Accepted (FIXED by owner in CLAUDE.md); version questions U-25 open
+
+### Context
+CLAUDE.md fixes Java 21 LTS, Spring Boot 3.x (latest stable 3.x), MySQL 8.x,
+Maven with wrapper. Checks 2026-11-28:
+- Maven Central: latest Spring Boot 3.x = **3.5.16** (2026-06-25); Spring Boot **4.2.0** released 2026-11-19.
+- Docker Hub `mysql`: newest 8.x tags are **8.4.13** (2026-11-24) - the 8.4 LTS line.
+- JDK in this environment: OpenJDK 21.0.13.1.
+
+### Options
+1. **Java 21 + Spring Boot 3.5.x + MySQL 8.4 LTS + Maven wrapper** (as fixed).
+2. Java 21/25 + Spring Boot 4.x + MySQL 8.4.
+3. Other stacks - excluded by owner.
+
+### Decision
+Option 1. Reasons: owner has 6 years of Spring Boot + SQL experience (fastest,
+safest to review); Spring Security 6 covers B4 directly; Java 21 is LTS;
+MySQL **8.4** is chosen within "MySQL 8.x" because it is the line still
+receiving updates on Docker Hub (8.4.13, 2026-11-24) - exact tag pinned in
+docker-compose (B3).
+
+### Consequences
+- No Spring Boot 3.x release since 2026-06-25 while 4.x is active; whether 3.5
+  still gets free security fixes is NOT VERIFIED. Owner question U-25.
+- If U-25 moves to 4.x, ADR-015 and ADR-018 must be re-checked for compatibility.
+
+## ADR-011: MV3 build tooling for Vite
+
+- **Date:** 2026-11-28 (maintenance check date)
+- **Status:** Accepted
+
+### Context
+The extension has several entry points (service worker, side panel, popup,
+options, offscreen document, Web Workers) and a manifest. Vite needs a way to
+build MV3 output with correct paths and dev reload.
+
+Maintenance check (npm registry, 2026-11-28):
+
+| Candidate | Latest | Last release | Vite peer range | Licence |
+|---|---|---|---|---|
+| `@crxjs/vite-plugin` | 3.0.0 | 2026-09-24 (also 2.6.0-2.7.1 Jun-Jul 2026) | ^3 ... ^8 | MIT |
+| `@samrum/vite-plugin-web-extension` | 5.1.1 | **2024-09-26** | ^4.0.3 \|\| ^5 only | MIT |
+| Plain multi-entry Vite config | (Vite itself 8.4.0, 2026-11-26) | - | - | MIT |
+
+### Options
+1. **CRXJS** - reads `manifest.json`, builds all entries, MV3 support, HMR for
+   extension pages; actively released in 2026; supports current Vite 8.
+2. **@samrum/vite-plugin-web-extension** - no release for over two years;
+   peer range stops at Vite 5, so it cannot be used with current Vite without
+   forcing peers. Rejected.
+3. **Plain multi-entry Vite** - `build.rollupOptions.input` for each HTML/JS
+   entry, manifest copied as a static file. Fewest dependencies; but manual
+   handling of hashed file names in the manifest, worker bundling and no dev
+   reload.
+
+### Decision
+Option 1 (CRXJS 3.x), exact version pinned at install (W8). Fallback: option 3
+if CRXJS breaks a requirement (e.g. offscreen document or worker bundling) -
+recorded as a new ADR if used.
+
+### Consequences
+- One dev dependency with a large impact on the build; its output is checked
+  in CI (manifest permissions test, LEG-05).
+- Offscreen HTML and worker entries must be verified to bundle correctly in the
+  first tooling step.
+
+## ADR-012: React state management for high-frequency ticks + backend calls
+
+- **Date:** 2026-11-28
+- **Status:** Accepted
+
+### Context
+The chain table can show hundreds of cells (e.g. 2 x window strikes x ~8
+columns) updating several times per second. F5 requires that a tick does not
+re-render the whole table (proved by a render-count test). Backend calls
+(accounts, prefs) need caching, retries and loading/error states.
+
+Registry check 2026-11-28: zustand 5.1.0 (2026-11-06, MIT, peer react >=18);
+@reduxjs/toolkit 2.15.0 (2026-11-18, MIT) + react-redux (peer react ^18||^19);
+jotai 3.0.2 (2026-11-09, MIT, peer react >=18); @tanstack/react-query 5.108.4
+(2026-11-23, MIT, peer react ^18||^19).
+
+### Options
+1. **zustand** - one small store; components subscribe with selectors
+   (`useStore(s => s.cells[key].oi)`), so only components whose selected value
+   changed re-render; `setState` can be called from outside React (message
+   handlers) without providers.
+2. **Redux Toolkit** - also selector-based and well tooled, but more
+   boilerplate (slices, actions, provider); every update goes through
+   dispatch + reducer + all subscribed selectors; larger bundle.
+3. **jotai** - atom per cell (atomFamily) gives very fine-grained updates, but
+   thousands of atoms to create/clean when the strike window re-centers; v3 is
+   a new major (Nov 2026).
+Plus, for backend calls: **TanStack Query** vs hand-written fetch state.
+
+### Decision
+- **zustand** for market/UI state, with this pattern (the important part,
+  whichever library):
+  1. Store is a flat map keyed by `exchange:tradingsymbol` (not by row).
+  2. The analytics worker sends only changed cells (ChainDelta, section 3.1 of
+     SYSTEM_DESIGN.md), already coalesced per frame.
+  3. Each cell component subscribes to exactly one value with a selector;
+     rows are memoised; equality checks are shallow.
+  4. Render-count test proves a single-cell tick re-renders only that cell.
+- **TanStack Query** for backend calls only (not for ticks).
+
+### Consequences
+- Two small runtime dependencies; both MIT.
+- Owner explanation: a zustand selector is like a JPA projection on one field
+  plus an event listener that fires only when that field changes.
+
+## ADR-013: Charts library
+
+- **Date:** 2026-11-28
+- **Status:** Accepted
+
+### Context
+Charts needed (UI-05): OI by strike (CE vs PE bars), OI change by strike,
+max-pain payout curve, intraday OI/PCR trend (time series), payoff diagram
+(ADV-02). Most are **category (strike) axis** charts, not candlesticks.
+Strict CSP: no eval, no remote code.
+
+Registry check 2026-11-28:
+
+| Candidate | Latest / last release | Licence | Attribution requirement |
+|---|---|---|---|
+| `lightweight-charts` (TradingView) | 5.3.0 / 2026-11-10 | Apache-2.0 | README: "This license requires specifying TradingView as the product creator. You shall add the attribution notice from the NOTICE file and a link to https://www.tradingview.com/ ..." The `attributionLogo` chart option satisfies the link requirement. |
+| `@visx/*` (Airbnb) | 4.0.0 / 2026-06-11; peer react ^18\|\|^19 | MIT | Keep MIT licence text in third-party notices. |
+| `echarts` (Apache) | 6.1.0 / 2026-05-19 | Apache-2.0 | Keep licence + NOTICE in distributed bundle. |
+
+### Options
+1. **Lightweight Charts** - excellent for time-series price charts; weak fit
+   for strike-axis bar charts and payoff curves; attribution link required in
+   the UI.
+2. **visx** - low-level React + D3 building blocks; any chart shape (bars by
+   strike, curves, payoff with shaded regions); SVG, small per-chart bundles,
+   MIT; more code to write per chart.
+3. **ECharts** - complete, many chart types out of the box, canvas, good
+   performance; large bundle; Apache-2.0 NOTICE handling; React wrapper is a
+   separate package.
+
+### Decision
+Option 2 (**visx**) for all first-release charts: the chart shapes are custom
+and strike-based, React-native components fit ADR-012, and MIT has the lightest
+obligations. Revisit Lightweight Charts only if candlestick/price charts are
+added later (then the TradingView attribution notice + link becomes a release
+checklist item).
+
+### Consequences
+- More chart code to write and test (component tests with fixtures).
+- A third-party notices file lists visx (and D3 sub-packages) licences.
+
+## ADR-014: IndexedDB wrapper
+
+- **Date:** 2026-11-28
+- **Status:** Accepted
+
+### Context
+IndexedDB stores instruments (tens of thousands of rows per day, bulk
+replace), OI snapshots and the paper journal (ADR-006). F4 requires versioned
+migrations. Code runs in Web Workers, the offscreen document and UI pages.
+
+Registry check 2026-11-28: `idb` 8.0.4 (2026-10-06, ISC); `dexie` 4.4.7
+(2026-10-23, Apache-2.0).
+
+### Options
+1. **idb** - thin promise wrapper over the native API (same concepts:
+   databases, object stores, transactions, `upgrade` callback for
+   migrations); very small; typed schemas via TypeScript generics.
+2. **Dexie** - higher-level: query builder, bulk helpers, live queries,
+   declarative versioning; larger; more "magic" between our code and IndexedDB.
+3. **Raw IndexedDB** - no dependency, but callback/event API is error-prone
+   (transaction auto-commit pitfalls).
+
+### Decision
+Option 1 (**idb**). Our access patterns are simple (put/get by key, ranges by
+date); explicit `upgrade(db, oldVersion)` migrations map directly to F4 and
+are easy to test; smallest dependency.
+
+### Consequences
+- Bulk instrument load written as one transaction with batched puts inside the
+  worker; performance measured in the instruments step (switch to Dexie via a
+  new ADR only if too slow).
+
+## ADR-015: JWT library (backend)
+
+- **Date:** 2026-11-28
+- **Status:** Accepted
+
+### Context
+ADR-007 chose ES256 access tokens. We must issue and validate JWTs.
+Maven Central check 2026-11-28: `com.nimbusds:nimbus-jose-jwt` latest 10.11
+(updated 2026-11-27; used by Spring Security's JOSE module);
+`io.jsonwebtoken:jjwt-api` latest 0.13.0 (2025-08-20).
+
+### Options
+1. **Spring Security OAuth2 Resource Server + `spring-security-oauth2-jose`
+   (Nimbus)** - `JwtDecoder` validates signature/exp/iss/aud in the standard
+   filter chain; `NimbusJwtEncoder` issues tokens; versions managed by the
+   Spring Boot BOM.
+2. **jjwt** - simple fluent API, but separate version management outside the
+   BOM, custom filter needed for validation, slower release cadence.
+
+### Decision
+Option 1. Reasons: standard Spring Security integration (less custom security
+code to review), BOM-managed versions (W8), algorithm allow-list configurable
+(only ES256), active maintenance.
+
+### Consequences
+- Our backend is both issuer and resource server; key pair loaded from
+  environment/secret store; `kid` for rotation (ADR-007).
+- Tests: forged signature, `alg=none`, HS256, expired, wrong `iss`/`aud` rejected.
+
+## ADR-016: MySQL primary key strategy
+
+- **Date:** 2026-11-28
+- **Status:** Accepted
+
+### Context
+InnoDB stores rows in primary-key order (clustered index). Random keys (UUIDv4)
+cause page splits and poor insert locality; every secondary index also stores
+the primary key, so key size matters. Some ids appear in API responses (e.g.
+session ids for "revoke this session", ACC-13) where sequential numbers would
+leak counts and invite guessing (T-AUTH-07).
+
+### Options
+1. **BIGINT AUTO_INCREMENT everywhere** - best insert locality, 8 bytes,
+   simplest JPA (`IDENTITY`); but sequential ids exposed in the API.
+2. **UUIDv7 in BINARY(16) everywhere** - time-ordered, so inserts are mostly
+   append-only (good locality, unlike UUIDv4); not guessable; generated in the
+   app; 16 bytes in every index; harder to read in SQL; JDK 21 has no built-in
+   UUIDv7 generator (NOT VERIFIED - check before use).
+3. **Hybrid**: BIGINT AUTO_INCREMENT internal primary key + UUIDv7
+   `public_id BINARY(16) UNIQUE` only on tables whose ids leave the backend.
+
+### Decision
+Option 3. Internal joins and foreign keys use BIGINT (best InnoDB locality,
+familiar to the owner); API exposes only `public_id` (UUIDv7, time-ordered so
+its unique index also inserts in order). Tables without exposed ids (consent,
+security events, token hashes) have no `public_id`.
+
+### Consequences
+- One extra unique index on exposed tables; mapping public_id -> id in the
+  repository layer; DTOs never contain the BIGINT id.
+- UUIDv7 generator: small in-house implementation with tests, or a library via
+  W8 (e.g. `com.github.f4b6a3:uuid-creator` 6.1.1, last release 2025-04-13) -
+  decided in the persistence foundation step.
+
+## ADR-017: Email delivery
+
+- **Date:** 2026-11-28
+- **Status:** Accepted for architecture; production provider **Proposed** (needs U-9 / U-11)
+
+### Context
+Transactional emails only (verification, reset, email change, security
+alerts). Users are in India. Local development must never send real email.
+Web search 2026-11-28 (vendor/blog sources, not verified on vendor pricing pages):
+- Amazon SES: about USD 0.10 per 1,000 emails; Mumbai region (ap-south-1) available; reportedly new bundled plans from 2026-07-21.
+- Zoho ZeptoMail (Indian vendor): about USD 2.50 per 10,000 emails (credits); transactional-only service.
+- Postmark: about USD 15/month for 10,000; strong deliverability reputation (vendor and comparison claims).
+- SendGrid: about USD 19.95/month for 50,000.
+Docker Hub: `axllent/mailpit` latest tag v1.34 (2026-11-17).
+
+### Options
+1. **spring-boot-starter-mail over SMTP + provider chosen by config** - any
+   provider with SMTP works; switching provider is a config change.
+2. Provider-specific HTTP API SDK - richer features (webhooks for bounces)
+   but vendor lock-in and an extra dependency.
+Local: **Mailpit** (catches all mail, web UI) vs a real test inbox.
+
+### Decision
+- Option 1 (spring-boot-starter-mail, SMTP) for all environments.
+- **Mailpit** (pinned image tag) in docker-compose for local dev and
+  integration tests.
+- Production provider: recommend **Amazon SES (ap-south-1)** if the backend is
+  hosted on AWS (U-11), otherwise **Zoho ZeptoMail**; both are low cost and
+  transactional-focused. Final choice after a test send to Gmail/Outlook/Indian
+  ISP inboxes and checking current pricing pages (U-9).
+
+### Consequences
+- SPF, DKIM, DMARC set up on the sending domain (T-MAIL-04).
+- Bounce/complaint handling via provider webhook can be added later (new ADR).
+
+## ADR-018: Rate limiting
+
+- **Date:** 2026-11-28
+- **Status:** Accepted
+
+### Context
+B4 requires rate limiting on all auth endpoints. Maven Central check
+2026-11-28: `com.bucket4j:bucket4j_jdk17-core` 8.23.0 (updated 2026-11-22);
+the older `com.bucket4j:bucket4j-core` artifact stopped at 8.10.1 (2024-04-18),
+so the JDK17+ artifact is the maintained one.
+
+### Options
+1. **Bucket4j in-process** - token buckets in memory per key (IP, email,
+   account), bounded cache with expiry; no extra infrastructure.
+2. **Bucket4j with a distributed backend (e.g. Redis)** - shared limits across
+   instances; needs Redis to run, secure and monitor.
+3. Rate limiting only at a reverse proxy / API gateway - coarse (per IP), no
+   per-account limits.
+
+### Decision
+Option 1 while the backend runs as a single instance. Limits come from config
+(A5). Keys: per IP and per normalised email/account for login, register,
+forgot-password, resend, refresh.
+
+### Consequences / upgrade path
+1. Trigger: more than one backend instance (or zero-downtime deploys with two
+   overlapping instances).
+2. Then: switch Bucket4j's `ProxyManager` to a shared backend - Redis
+   (Lettuce/Redisson integrations) or a database-backed proxy manager if
+   avoiding Redis (availability for MySQL NOT VERIFIED - check then).
+3. Optionally add coarse per-IP limits at the reverse proxy as a first line.
+4. Limits are lost on restart in option 1 - acceptable (short windows).

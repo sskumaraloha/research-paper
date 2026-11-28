@@ -1,0 +1,145 @@
+# External Facts
+
+Register of facts about external systems (Kite Connect, Gemini, Chrome, SEBI,
+exchanges, Indian law) that the product depends on. See CLAUDE.md rule W9.
+
+Rules:
+- Format: Fact | Value | Source | Checked | Status
+- Re-verify any row older than 30 days when reaching the step that depends on it.
+- Add a new row for anything newly verified. Never invent a value; if unsure,
+  mark it NOT VERIFIED and make the value configurable.
+
+## Status legend (how strong each row is)
+
+| Status | Meaning |
+|---|---|
+| **Verified - official page** | Full official page text read (pasted by the owner on the date shown). |
+| **Partially verified - official via search** | Only a search-result snippet of an official page was seen; full page not read. |
+| **Partially verified - secondary** | Only third-party sources (press, blogs, forums, brokers). |
+| **Verified (owner, PART C)** | Supplied by the owner in PART C; not independently re-checked by the agent. |
+| **NOT VERIFIED** | No reliable source found. Each such row ends with a question for the owner. |
+
+Step 0.2 note (2026-11-28): the session's network policy blocks direct page
+fetches from kite.trade, ai.google.dev, developer.chrome.com, sebi.gov.in,
+nseindia.com archives. Kite and NSE pages marked "official page" were copied
+by the owner into the chat. Everything else came from web search.
+
+---
+
+## A. Kite Connect
+
+| Fact | Value | Source | Checked | Status |
+|---|---|---|---|---|
+| Kite Connect plans | Personal: free - orders, GTT, portfolio, margins; NO live or historical data. Connect: Rs 500/month per app (per API key) - adds real-time WebSocket data + historical candles. GST inclusion not confirmed. | support.zerodha.com "What are the charges for Kite APIs" (search snippet); owner PART C | 2026-11-28 | Partially verified - official via search |
+| Historical data add-on | Separate Rs 2000 add-on abolished 2025-02-08; historical candles included in the paid Connect plan. | kite.trade forum announcement by Zerodha staff (owner PART C) | 2026-11-27 | Verified (owner, PART C) |
+| Developer Credits | CONFLICT. PART C: from Oct 2026, users with >= Rs 2000 brokerage/month get 500 credits. Search snippet: from Nov 2026, users with Rs 500+ brokerage/month get 500 credits. Not used by the product; record only. | support.zerodha.com (owner PART C); search snippet of same site | 2026-11-28 | NOT VERIFIED - Q: which start month and brokerage threshold is current? |
+| Static IP whitelisting | Required for API ORDER placement (from 2026-04-01). Product places no orders; does not apply. | Zerodha announcements (owner PART C) | 2026-11-27 | Verified (owner, PART C) - not applicable |
+| Login URL | `https://kite.zerodha.com/connect/login?v=3&api_key=xxx`. Optional `redirect_params` (URL-encoded query string) is sent back to the redirect URL. | kite.trade/docs/connect/v3/user | 2026-11-28 | Verified - official page |
+| Redirect | Login returns `request_token` as a query parameter to the redirect URL registered in the developer console for that api_key. | kite.trade/docs/connect/v3/user | 2026-11-28 | Verified - official page |
+| request_token lifetime | "Only a few minutes"; exchange immediately. | kite.trade/docs/connect/v3/user | 2026-11-28 | Verified - official page |
+| Token exchange | `POST https://api.kite.trade/session/token`, form fields `api_key`, `request_token`, `checksum`; header `X-Kite-Version: 3`. | kite.trade/docs/connect/v3/user | 2026-11-28 | Verified - official page |
+| Checksum formula | SHA-256 of (api_key + request_token + api_secret), hex. | kite.trade/docs/connect/v3/user | 2026-11-28 | Verified - official page |
+| Token response sensitive fields | Response includes `access_token`, `public_token`, `enctoken`, `refresh_token` (empty unless approved platform), plus email, user_name, user_id. Product must keep only what it needs and discard `enctoken` (CLAUDE.md A2). | kite.trade/docs/connect/v3/user | 2026-11-28 | Verified - official page |
+| api_secret client-side warning | Zerodha: "Never expose your api_secret by embedding it in a mobile app or a client side application." CONFLICTS with current design (secret held in extension). Owner decision U-13. | kite.trade/docs/connect/v3/user | 2026-11-28 | Verified - official page |
+| Request signing | Header `Authorization: token api_key:access_token` + `X-Kite-Version: 3`. | kite.trade/docs/connect/v3/user | 2026-11-28 | Verified - official page |
+| Access token expiry | Expires 6 AM the next day (regulatory). Earlier if invalidated via API, by master logout from Kite Web, or (per errors page) user logging into another Kite instance. | kite.trade/docs/connect/v3/user; /exceptions | 2026-11-28 | Verified - official page |
+| Logout / invalidation | `DELETE /session/token?api_key=..&access_token=..`. Does not log the user out of Kite web/mobile. | kite.trade/docs/connect/v3/user | 2026-11-28 | Verified - official page |
+| Redirect to chromiumapp.org accepted by Kite | Whether the Kite developer console accepts `https://<extension-id>.chromiumapp.org/` as the redirect URL. | No source states it | 2026-11-28 | NOT VERIFIED - Q: owner to test with a real Kite app before Phase 4 is finalised |
+| Error format | JSON `{status:"error", message, error_type}`. Types: TokenException, UserException, OrderException, InputException, MarginException, HoldingException, NetworkException, DataException, GeneralException. | kite.trade/docs/connect/v3/exceptions | 2026-11-28 | Verified - official page |
+| Session-expiry signal | `TokenException` with HTTP 403 = session expired/invalidated; clear session and re-login. | kite.trade/docs/connect/v3/exceptions | 2026-11-28 | Verified - official page |
+| HTTP codes | 400, 403, 404, 405, 410, 429 (rate limit), 500, 502 (OMS down), 503, 504. | kite.trade/docs/connect/v3/exceptions | 2026-11-28 | Verified - official page |
+| REST rate limits | Quote 1 req/s; Historical 3 req/s; Order placement 10 req/s; all other endpoints 10 req/s. (Corrects PART C "~3 req/s general".) | kite.trade/docs/connect/v3/exceptions | 2026-11-28 | Verified - official page |
+| Rate-limit scope details | Whether "Quote" covers `/quote/ltp` and `/quote/ohlc`; whether limits are per api_key or per user. Product treats all three as 1 req/s until known. | Page does not say | 2026-11-28 | NOT VERIFIED - Q: confirm on kite.trade forum |
+| Instruments dump | `GET /instruments` (all) or `/instruments/:exchange`. Gzipped CSV, generated once a day; fetch ~08:30 AM recommended. last_price not real time. | kite.trade/docs/connect/v3/market-quotes | 2026-11-28 | Verified - official page |
+| Instruments CSV columns | instrument_token, exchange_token, tradingsymbol, name, last_price, expiry, strike, tick_size, lot_size, instrument_type (EQ/FUT/CE/PE), segment (e.g. NFO-OPT), exchange. | kite.trade/docs/connect/v3/market-quotes | 2026-11-28 | Verified - official page |
+| Instrument unique key | Use exchange + tradingsymbol as the storage key, NOT instrument_token - exchanges may reuse tokens after expiry. | kite.trade/docs/connect/v3/market-quotes | 2026-11-28 | Verified - official page |
+| Gzip delivery | Whether the browser decompresses automatically (Content-Encoding) or the body is a raw .gz file. | Page does not say | 2026-11-28 | NOT VERIFIED - test when building MKT-01 |
+| Quote endpoints | `/quote` (full: OHLC, OI, depth, circuits), `/quote/ohlc`, `/quote/ltp`. Instruments passed as repeated `i=EXCHANGE:TRADINGSYMBOL` (e.g. `NSE:NIFTY 50`). Keys with no data or expired are absent from the response. | kite.trade/docs/connect/v3/market-quotes | 2026-11-28 | Verified - official page |
+| Quote instrument limits | `/quote` 500; `/quote/ohlc` 1000; `/quote/ltp` 1000 instruments per request. | kite.trade/docs/connect/v3/market-quotes | 2026-11-28 | Verified - official page |
+| Quote OI field name | Attribute table says `open_interest`; example response uses `oi` (+ `oi_day_high`, `oi_day_low`). No previous-day OI field. | kite.trade/docs/connect/v3/market-quotes | 2026-11-28 | Partially verified - doc is self-inconsistent; accept both until a real response is seen |
+| Historical candles | `GET /instruments/historical/:instrument_token/:interval`. Intervals: minute, day, 3minute, 5minute, 10minute, 15minute, 30minute, 60minute. Params `from`/`to` (yyyy-mm-dd hh:mm:ss), `continuous` (0/1), `oi` (0/1). Response: `[timestamp, o, h, l, c, volume(, oi)]`, timestamps with +0530. | kite.trade/docs/connect/v3/historical | 2026-11-28 | Verified - official page |
+| Historical continuous data | Only NFO/MCX futures, day candles. Expired option tokens not retrievable unless cached. | kite.trade/docs/connect/v3/historical | 2026-11-28 | Verified - official page |
+| Historical max range per request | Max date range per interval per request. | Page does not say | 2026-11-28 | NOT VERIFIED - Q: confirm on kite.trade forum / SDK docs |
+| WebSocket URL + auth | `wss://ws.kite.trade?api_key=..&access_token=..` (token in URL - never log it). | kite.trade/docs/connect/v3/websocket | 2026-11-28 | Verified - official page |
+| WebSocket limits | 3000 instruments per connection; 3 connections per api_key. | kite.trade/docs/connect/v3/websocket | 2026-11-28 | Verified - official page |
+| WebSocket requests | JSON `{a, v}`: subscribe [tokens], unsubscribe [tokens], mode [mode, [tokens]]. | kite.trade/docs/connect/v3/websocket | 2026-11-28 | Verified - official page |
+| WebSocket modes | ltp 8 bytes; quote 44 bytes; full 184 bytes (incl. OI at bytes 48-52 and depth). OI only in full mode. | kite.trade/docs/connect/v3/websocket | 2026-11-28 | Verified - official page |
+| WebSocket message layout | int16 packet count; per packet int16 length + packet. Quote packet fields and index packet (to 28 quote / 32 full) as documented. Depth: 10 x 12 bytes (qty int32, price int32, orders int16, 2 padding). Prices in paise (/100; currencies /10,000,000). | kite.trade/docs/connect/v3/websocket | 2026-11-28 | Verified - official page |
+| WebSocket heartbeat + text | 1-byte heartbeat "every couple seconds" when idle. Text JSON messages with type order / error / message. | kite.trade/docs/connect/v3/websocket | 2026-11-28 | Verified - official page |
+| WebSocket byte order / index ltp size | Endianness of int16/int32 not stated; index packet size in ltp mode not stated. | Page does not say | 2026-11-28 | NOT VERIFIED - Q: check an official client library (e.g. pykiteconnect ticker) |
+| Publisher JS plugin | Loads remote script `https://kite.trade/publisher.js?v=3` - NOT usable in an MV3 extension (remote code ban). Page recommends offsite order execution. | kite.trade/docs/connect/v3/publisher (JS plugin page) | 2026-11-28 | Verified - official page |
+| Publisher order fields | variety, tradingsymbol, exchange, transaction_type, order_type, quantity, product, price, trigger_price, disclosed_quantity, validity, readonly (true = review only), tag (alnum, max 8). | kite.trade/docs/connect/v3/publisher (JS plugin page) | 2026-11-28 | Verified - official page |
+| Publisher basket size | Max 10 entries (official page). Search results also show 20 / 25 (forums, Kite's own basket feature) - official page wins. | JS plugin page (official); kite.trade forum (secondary) | 2026-11-28 | Verified - official page (10) |
+| Publisher redirect override | `redirect_url` may be `#`, a 127.0.0.1 URL, or a fully qualified URL on the same domain as the registered redirect. Callback gets `status`, `request_token`. | JS plugin page | 2026-11-28 | Verified - official page |
+| Offsite basket (no JS) | HTML form POST from the user's browser to `https://kite.zerodha.com/connect/basket` with hidden fields `api_key` and `data` (JSON array of orders). Result returns to the registered redirect URL with status + request_token. | kite.trade/docs/connect/v3/basket (search snippet) | 2026-11-28 | Partially verified - official via search. Q: owner to paste the "Publisher - Offsite orders" page |
+| Offsite MARKET orders | User report: MARKET orders fail (400) because `market_protection` is dropped. | kite.trade forum 15961 | 2026-11-28 | Partially verified - secondary |
+
+## B. Exchanges
+
+| Fact | Value | Source | Checked | Status |
+|---|---|---|---|---|
+| NSE equities holidays 2026 | 16 weekday holidays: 15-Jan, 26-Jan, 03-Mar, 26-Mar, 31-Mar, 03-Apr, 14-Apr, 01-May, 28-May, 26-Jun, 14-Sep, 02-Oct, 20-Oct, 10-Nov, 24-Nov, 25-Dec. Muhurat trading Sun 08-Nov-2026 (timings by separate circular). | nseindia.com Holidays page (Equities) | 2026-11-28 | Verified - official page (Equities segment only) |
+| NSE equities session timings | Pre-open 09:00-09:15 (orders to 09:10 with random close, matching 09:10-09:12, buffer to 09:15); normal 09:15-15:30; closing auction 15:20-15:50; closing session 15:50-16:00; block windows 08:45-09:00, 14:05-14:20. | nseindia.com Holidays page (Market Timings section) | 2026-11-28 | Verified - official page (Equities segment only) |
+| NSE F&O holidays 2026 | Circular FAOP71777. Count conflicts across sources (15 / 16). Confirmed by search: 15-Jan(?), 26-Jan, 03-Mar, 26-Mar, 31-Mar, 10-Nov, 24-Nov, 25-Dec. 15-Jan for F&O is uncertain. | nsearchives.nseindia.com/content/circulars/FAOP71777.pdf (URL found, not read); cleartax, angelone | 2026-11-28 | NOT VERIFIED - Q: owner to select Product = Equity Derivatives on the NSE Holidays page and paste it |
+| NSE 2027 holidays | Not published as of mid-Nov 2026; 2026 list came out Dec 2025. | choiceindia.com (tentative list) | 2026-11-28 | Partially verified - secondary. Re-check in Dec 2026 |
+| NSE F&O timings | Pre-open for F&O since 08-Dec-2025: 09:00-09:15 (orders to 09:08). Regular open 09:15. Close reportedly 15:40 from 03-Aug-2026 (was 15:30), per an NSE circular of 30-May-2026. | nseindia.com F&O pre-open page (search snippet); groww.in (15:40) | 2026-11-28 | Partially verified - official via search (pre-open) / secondary (15:40). Q: owner to paste NSE Market Timings for Equity Derivatives |
+| NSE index derivatives | 6 indices: NIFTY, BANKNIFTY, FINNIFTY, NIFTYFPI (Nifty FPI 150), MIDCPNIFTY, NIFTYNXT50. | nseindia.com List of Underlyings and Information | 2026-11-28 | Verified - official page |
+| NSE stock derivatives | 218 stocks (list on page; not copied into config - universe comes from instruments dump). Symbols include `M&M`, `GVT&D`, `BAJAJ-AUTO` (special characters). | nseindia.com List of Underlyings and Information | 2026-11-28 | Verified - official page |
+| Nifty 50 constituent file | Expected at `https://niftyindices.com/IndexConstituent/ind_nifty50list.csv`. | URL from owner's list; not returned by search | 2026-11-28 | NOT VERIFIED - Q: owner to open the CSV and paste it (or confirm URL) |
+| Latest Nifty 50 change | Sep 2026 review: BSE Ltd added, Wipro removed, effective ~29/30-Sep-2026. Mar 2026 review: no change. Next review ~Mar 2027. | 5paisa; NSE circular FAOP76591 (URL found, not read) | 2026-11-28 | Partially verified - secondary |
+| BSE index options | SENSEX (weekly + monthly), BANKEX (monthly), SENSEX 50 (monthly). SEBI approved Focused Midcap (Feb 2026) and Sensex Next 30 (Aug 2026); launch dates unconfirmed. | dhan.co, businesstoday, kotakneo | 2026-11-28 | Partially verified - secondary. Q: owner to paste BSE derivatives contract list |
+| BSE holidays 2026 | BSE circular 12-Dec-2025 "Trading holidays for calendar year 2026 for Equity and Equity Derivatives": 15 weekday holidays. | Circular mirror (rhnvrm.github.io); official copy on bseindia.com notices | 2026-11-28 | Partially verified - secondary |
+| SEBI weekly expiry rule | Circular SEBI/HO/MRD/TPD/P/CIR/2024/132 (01-Oct-2024): weekly expiry for only one benchmark index per exchange, effective 20-Nov-2024. Also contract size Rs 15 lakh, upfront premium (01-Feb-2025), intraday position monitoring (01-Apr-2025). | sebi.gov.in circular page (search snippet) | 2026-11-28 | Partially verified - official via search |
+| Current weekly expiries | NSE: NIFTY only, Tuesday. BSE: SENSEX only, Thursday. From 01-Sep-2025. Monthly: last Tuesday (NSE) / last Thursday (BSE). Holiday -> previous trading day. Some broker pages show other days (look stale). Runtime source remains the instruments dump. | business-standard; support.zerodha.com | 2026-11-28 | Partially verified - secondary + broker support |
+
+## C. Gemini API
+
+| Fact | Value | Source | Checked | Status |
+|---|---|---|---|---|
+| Model naming principle | Model generations move fast; never hardcode a model id - config + runtime validation. | ai.google.dev (owner PART C) | 2026-11-28 | Verified (owner, PART C) |
+| Current fast/cheap model | `gemini-3.5-flash-lite` recommended for new projects (changelog). Non-Lite Flash id unclear (sources say 3.6 and 3.8). | ai.google.dev changelog; blog.google (search snippets) | 2026-11-28 | Partially verified - official via search. Default goes in config only |
+| Deprecations | gemini-2.0-flash-lite shut down 01-Jun-2026; gemini-3.1-flash-lite shuts down 07-May-2027. | ai.google.dev/gemini-api/docs/deprecations (search snippet) | 2026-11-28 | Partially verified - official via search |
+| Endpoints | `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` and `:streamGenerateContent` (SSE; `alt=sse` from secondary sources). | ai.google.dev/api (search snippet); ngrok docs | 2026-11-28 | Partially verified - official via search |
+| Auth | Header `x-goog-api-key` (official). `?key=` query works per secondary sources. `Authorization: Bearer` rejected (except OpenAI-compatible endpoint). | ai.google.dev/gemini-api/docs/api-key (search snippet); forum | 2026-11-28 | Partially verified - official via search. Product uses the header |
+| Free-tier limits (3.5 Flash-Lite) | 10 RPM, 250,000 TPM, 500 RPD; per project; RPD resets midnight Pacific. Official docs point to AI Studio for numbers. | scriptbyai.com (secondary); ai.google.dev rate-limits (search snippet) | 2026-11-28 | Partially verified - secondary. Defaults for AI-07 caps go in config |
+| Paid pricing (3.5 Flash-Lite) | CONFLICT: $0.30 in / $2.50 out per 1M tokens (Google blog) vs $0.15 / $1.25 (other sources). Pricing page mentions some rates doubling 01-Dec-2026. | blog.google; deepmind.google; cloudprice | 2026-11-28 | NOT VERIFIED - Q: owner to check the ai.google.dev pricing page. Product does not show prices |
+| Safety settings | Categories: harassment, hate speech, sexually explicit, dangerous content. Thresholds: OFF, BLOCK_NONE, BLOCK_ONLY_HIGH, BLOCK_MEDIUM_AND_ABOVE, BLOCK_LOW_AND_ABOVE. Default OFF for 2.5/3 models. Set per request in `safetySettings`. | ai.google.dev safety-settings (search snippet) | 2026-11-28 | Partially verified - official via search |
+| Free-tier data use | Unpaid use may be used to improve Google products; human reviewers may read it (2025 terms). Paid use is not. Current terms (eff. 23-Mar-2026): "Paid" only via a Cloud project with active billing. Human-review wording not seen in 2026 snippet. Settings UI MUST warn before enabling AI with a free-tier key. | ai.google.dev/gemini-api/terms + archives (search snippets) | 2026-11-28 | Partially verified - official via search. Q: owner to read the live terms page |
+| CORS / browser calls | No official statement. Developers report plain `fetch` from a browser works; preflight fails if SDKs add extra headers. Nothing specific to Chrome extensions. | discuss.ai.google.dev; GitHub issues (secondary) | 2026-11-28 | NOT VERIFIED - test in the AI build step with a throwaway key |
+| Client-side key warning | Google: "never expose API keys on the client side"; call the API from a server; only browser-safe option is ephemeral tokens for the Live API. CONFLICTS with current design (user's own key in extension). Owner decision U-13. | ai.google.dev/gemini-api/docs/api-key (search snippet) | 2026-11-28 | Partially verified - official via search |
+
+## D. Chrome (MV3)
+
+| Fact | Value | Source | Checked | Status |
+|---|---|---|---|---|
+| Service-worker idle timeout | Terminated after 30 s of inactivity; events and extension API calls reset the timer. | developer.chrome.com service-workers/lifecycle (search snippet) | 2026-11-28 | Partially verified - official via search |
+| Service-worker max durations | A single event/API call > 5 min, or fetch() response > 30 s, terminates it. Hard 5-min total lifetime removed in Chrome 110. | same + blog "longer-esw-lifetimes" | 2026-11-28 | Partially verified - official via search |
+| WebSocket in service worker | Since Chrome 116, WebSocket messages (either direction) within each 30 s window keep the worker alive; tutorial uses a 20 s keepalive and `minimum_chrome_version` 116. Relevant to CLAUDE.md F2 (offscreen document) - ADR needed. | developer.chrome.com how-to/web-platform/websockets (search snippet) | 2026-11-28 | Partially verified - official via search |
+| Offscreen API | `chrome.offscreen.createDocument({url, reasons, justification})`. One offscreen document per extension (per profile). Reasons include WEB_RTC, DOM_PARSER, WORKERS, DOM_SCRAPING, BLOBS, AUDIO_PLAYBACK, TESTING and others. No reason specifically for WebSockets. Only AUDIO_PLAYBACK has a lifetime limit (30 s silence). | developer.chrome.com reference/api/offscreen (search snippet); chromium offscreen.idl | 2026-11-28 | Partially verified - official via search |
+| Side panel API | Chrome 114+, permission `"sidePanel"`; `sidePanel.setPanelBehavior({openPanelOnActionClick:true})` (manifest needs `action`); `sidePanel.open()` Chrome 116+ with user gesture. | developer.chrome.com reference/api/sidePanel (search snippet) | 2026-11-28 | Partially verified - official via search |
+| launchWebAuthFlow | Redirect URL `https://<extension-id>.chromiumapp.org/*` (`identity.getRedirectURL()`); window closes and promise resolves with the final URL; `interactive: true` shows the window. Meant for non-Google providers; works with any provider that redirects there. | developer.chrome.com reference/api/identity (search snippet) | 2026-11-28 | Partially verified - official via search (Chrome side). Kite acceptance: see section A |
+| storage.session | In memory, never on disk. Cleared on browser restart and when the extension is disabled, reloaded or updated. Default access TRUSTED_CONTEXTS (no content scripts). Quota 10 MB (1 MB before Chrome 112). | developer.chrome.com reference/api/storage (search snippet) | 2026-11-28 | Partially verified - official via search |
+| Limited Use policy | Use/transfer user data only for the disclosed single purpose; no ads, no sale to brokers/ad platforms, no credit/lending use; human access only with consent or for security/legal reasons. Prominent disclosure + consent must be in the extension UI, not only the listing. | developer.chrome.com webstore/program-policies/limited-use (search snippet) | 2026-11-28 | Partially verified - official via search |
+| Financial-data extensions | Extensions accessing sensitive data such as financial information must follow additional user-data policies; single purpose; narrowest permissions. No trading-specific disclosure rule found. | developer.chrome.com webstore/program-policies/policies (search snippet) | 2026-11-28 | Partially verified - official via search |
+| Remote code ban | No external `<script>`, no eval of fetched strings. Fetching remote data/config is allowed if logic stays in the package. | developer.chrome.com webstore/program-policies/mv3-requirements (search snippet) | 2026-11-28 | Partially verified - official via search |
+
+## E. SEBI and Indian law (summary only - no legal conclusions; open decision D7 in Part F)
+
+| Fact | Value | Source | Checked | Status |
+|---|---|---|---|---|
+| DPDP Act 2023 | User accounts need consent records, data export, deletion, breach duties. Details to docs/COMPLIANCE_ANALYSIS.md. | MeitY (owner PART C) | 2026-11-27 | Verified (owner, PART C) - principle |
+| Research Analysts Regs 2014 - definitions | "Research report" = communication with research analysis, recommendation or opinion on securities. RA = person preparing/publishing reports, giving buy/sell/hold or price targets. SEBI FAQ: "comments on general trends in the securities market" are not a research report. No education exemption found in the RA Regulations. Consolidated text amended up to 25-Nov-2025. | sebi.gov.in consolidated PDF (search); thc.nic.in copy | 2026-11-28 | Partially verified - secondary |
+| RA amendments | 3rd Amendment 2024 (in force 16-Dec-2024): RA redefined around services "for consideration" (exact wording not seen). 2025 and 2026 (No. SEBI/LAD-NRO/GN/2026/321, 08-Oct-2026) amendments: qualifications; institutional-client call recording. RA guidelines circular 08-Jan-2025; Master Circulars 27-Jun-2025 and 06-Feb-2026. | sebi.gov.in (search); scconline; taxmann | 2026-11-28 | Partially verified - secondary |
+| "Finfluencer" rule | Intermediaries (Amendment) Regulations 2024 (26-Aug-2024) + circular SEBI/HO/MIRSD/MIRSD-PoD-1/P/CIR/2024/143 (22-Oct-2024): regulated entities may not associate with unregistered persons who give advice/recommendations or make return/performance claims. Investor-education persons excluded only if they do neither. | sebi.gov.in (search); scconline | 2026-11-28 | Partially verified - secondary |
+| Education price-data lag | 29-Jan-2025 circular (CIR/2025/11): persons "solely engaged in education" must not use market price data of the preceding 3 months. CHANGED by circular of 08-May-2026 (HO/47/17/12(11)2025-MRD-POD3/I/11107/2026, effective 01-Jul-2026): lag is now 30 days. Dec-2025 consultation said live/near-live data use may amount to advisory/research activity. DIRECTLY RELEVANT: the product shows live data and calls itself educational. | NSE circular COMP74156 (search snippet); taxmann; kotakneo | 2026-11-28 | Partially verified - secondary. Q: legal review needed (U-10 / Part F D7) |
+| Retail algo framework | Circular SEBI/HO/MIRSD/MIRSD-PoD/P/CIR/2025/0000013 (04-Feb-2025), applicable from 01-Apr-2026: API access via unique vendor/client API key + static IP; API orders tagged as algo. Sources discuss order flow only - read-only/data-only use not addressed. | sebi.gov.in (search); NSE FAQ; zerodha z-connect | 2026-11-28 | NOT VERIFIED for read-only use - Q: does data-only API use fall under this framework? |
+| AI disclosure | 08-Jan-2025 guidelines: registered IAs/RAs using AI tools must disclose extent of AI use and remain responsible. Nothing found for unregistered/educational providers. | taxmann (secondary) | 2026-11-28 | Partially verified - secondary |
+| Competing product | See PART A benchmark (Stockan listing). | Chrome Web Store listing (owner PART C) | 2026-11-27 | Verified (owner, PART C). PART A not yet given to agent |
+
+## Open questions for the owner (from this register)
+
+1. Test: does the Kite developer console accept `https://<extension-id>.chromiumapp.org/`?
+2. Paste: Kite "Publisher - Offsite orders" page; NSE Holidays with Product = Equity Derivatives; NSE Market Timings for Equity Derivatives; `ind_nifty50list.csv`; BSE derivatives contract list.
+3. Confirm: Developer Credits start month and threshold; Gemini 3.5 Flash-Lite price; current Gemini terms on human review.
+4. Legal review (U-10 / Part F D7): research-analyst definition vs a live "market stance" label; the 30-day education price-data lag; read-only API use under the algo framework; NSE/BSE data redistribution licensing.
+5. Decide U-13: Zerodha and Google both warn against secrets/keys in client-side apps.

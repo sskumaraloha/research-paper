@@ -44,7 +44,8 @@ by the owner into the chat. Everything else came from web search.
 | Request signing | Header `Authorization: token api_key:access_token` + `X-Kite-Version: 3`. | kite.trade/docs/connect/v3/user | 2026-11-28 | Verified - official page |
 | Access token expiry | Expires 6 AM the next day (regulatory). Earlier if invalidated via API, by master logout from Kite Web, or (per errors page) user logging into another Kite instance. | kite.trade/docs/connect/v3/user; /exceptions | 2026-11-28 | Verified - official page |
 | Logout / invalidation | `DELETE /session/token?api_key=..&access_token=..`. Does not log the user out of Kite web/mobile. | kite.trade/docs/connect/v3/user | 2026-11-28 | Verified - official page |
-| Redirect to chromiumapp.org accepted by Kite | Whether the Kite developer console accepts `https://<extension-id>.chromiumapp.org/` as the redirect URL. | No source states it | 2026-11-28 | NOT VERIFIED - Q: owner to test with a real Kite app before Phase 4 is finalised |
+| Redirect to chromiumapp.org accepted by Kite | Kite developer console SAVED `https://abcdefghijklmnopabcdefghijklmnop.chromiumapp.org/` (extension-id format) as the redirect URL without error. Still to prove: a real login actually redirects there and `launchWebAuthFlow` captures the request_token (Step 4.2, real extension id). | Owner test in developers.kite.trade console | 2026-11-28 | Partially verified - owner test (console accepts format); end-to-end login test at Step 4.2 |
+| App IP whitelist field | The Kite developer console would not save the app without an IP; owner entered an IPv4 address. Per PART C the static-IP rule applies to order placement only; product places no orders. Whether data/WebSocket calls from a different IP still work is not yet tested. IPv6 acceptance unknown. | Owner observation in developers.kite.trade console; owner PART C | 2026-11-28 | Partially verified - owner observation. Q: confirm at Step 4.2 that data calls work from a non-whitelisted IP |
 | Error format | JSON `{status:"error", message, error_type}`. Types: TokenException, UserException, OrderException, InputException, MarginException, HoldingException, NetworkException, DataException, GeneralException. | kite.trade/docs/connect/v3/exceptions | 2026-11-28 | Verified - official page |
 | Session-expiry signal | `TokenException` with HTTP 403 = session expired/invalidated; clear session and re-login. | kite.trade/docs/connect/v3/exceptions | 2026-11-28 | Verified - official page |
 | HTTP codes | 400, 403, 404, 405, 410, 429 (rate limit), 500, 502 (OMS down), 503, 504. | kite.trade/docs/connect/v3/exceptions | 2026-11-28 | Verified - official page |
@@ -138,7 +139,7 @@ by the owner into the chat. Everything else came from web search.
 
 ## Open questions for the owner (from this register)
 
-1. Test: does the Kite developer console accept `https://<extension-id>.chromiumapp.org/`?
+1. Done 2026-11-28: console accepts the chromiumapp.org format. Remaining: end-to-end login and data calls from a non-whitelisted IP at Step 4.2.
 2. Paste: Kite "Publisher - Offsite orders" page; NSE Holidays with Product = Equity Derivatives; NSE Market Timings for Equity Derivatives; `ind_nifty50list.csv`; BSE derivatives contract list.
 3. Confirm: Developer Credits start month and threshold; Gemini 3.5 Flash-Lite price; current Gemini terms on human review.
 4. Legal review (U-10 / Part F D7): research-analyst definition vs a live "market stance" label; the 30-day education price-data lag; read-only API use under the algo framework; NSE/BSE data redistribution licensing.

@@ -86,7 +86,7 @@ public class SessionService {
                 deviceLabel,
                 ip,
                 userAgent));
-    return tokensFor(user, raw, token.getExpiresAt(), now);
+    return tokensFor(user, familyId, raw, token.getExpiresAt(), now);
   }
 
   /**
@@ -137,7 +137,7 @@ public class SessionService {
     RefreshToken next =
         refreshTokens.save(
             current.rotate(tokens.hash(nextRaw), now, now.plus(auth.refreshToken().idleTimeout())));
-    return new Refreshed(tokensFor(user, nextRaw, next.getExpiresAt(), now));
+    return new Refreshed(tokensFor(user, current.getFamilyId(), nextRaw, next.getExpiresAt(), now));
   }
 
   /** Revokes the presented family if it belongs to the caller; unknown tokens are ignored (204). */
@@ -199,8 +199,8 @@ public class SessionService {
   }
 
   private Tokens tokensFor(
-      User user, String refreshRaw, Instant refreshExpiresAt, Instant authTime) {
-    JwtService.AccessToken access = jwt.issue(user, authTime);
+      User user, UUID familyId, String refreshRaw, Instant refreshExpiresAt, Instant authTime) {
+    JwtService.AccessToken access = jwt.issue(user, authTime, familyId);
     return new Tokens(
         access.value(),
         access.expiresAt(),

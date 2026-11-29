@@ -27,3 +27,8 @@ app:
       login-per-ip: { capacity: 1000, period: PT1M }
       refresh-per-ip: { capacity: 1000, period: PT1M }
       refresh-per-family: { capacity: 1000, period: PT1M }
+      forgot-per-ip: { capacity: 1000, period: PT1H }
+      reset-per-ip: { capacity: 1000, period: PT1H }
+      change-password-per-user: { capacity: 1000, period: PT1H }
+      change-email-per-user: { capacity: 1000, period: PT1H }
+      confirm-email-per-ip: { capacity: 1000, period: PT1H }

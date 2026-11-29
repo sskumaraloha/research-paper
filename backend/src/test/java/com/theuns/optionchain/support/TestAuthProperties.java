@@ -17,7 +17,8 @@ public final class TestAuthProperties {
     return new AuthProperties(
         new AuthProperties.Argon2(16, 32, 1, 19456, 2),
         new AuthProperties.Password(12, 128, "classpath:security/common-passwords.txt"),
-        new AuthProperties.EmailToken(Duration.ofHours(24)),
+        new AuthProperties.EmailToken(
+            Duration.ofHours(24), Duration.ofHours(1), Duration.ofHours(24)),
         new AuthProperties.RateLimits(
             new AuthProperties.Limit(registerPerIp, Duration.ofHours(1)),
             new AuthProperties.Limit(perEmail, Duration.ofHours(1)),
@@ -25,7 +26,12 @@ public final class TestAuthProperties {
             new AuthProperties.Limit(20, Duration.ofHours(1)),
             new AuthProperties.Limit(1000, Duration.ofMinutes(1)),
             new AuthProperties.Limit(1000, Duration.ofMinutes(1)),
-            new AuthProperties.Limit(1000, Duration.ofMinutes(1))),
+            new AuthProperties.Limit(1000, Duration.ofMinutes(1)),
+            new AuthProperties.Limit(10, Duration.ofHours(1)),
+            new AuthProperties.Limit(20, Duration.ofHours(1)),
+            new AuthProperties.Limit(10, Duration.ofHours(1)),
+            new AuthProperties.Limit(5, Duration.ofHours(1)),
+            new AuthProperties.Limit(20, Duration.ofHours(1))),
         accessToken(Duration.ofMinutes(15), Duration.ofSeconds(30)),
         new AuthProperties.RefreshToken(Duration.ofDays(7), Duration.ofDays(30), 20),
         new AuthProperties.Lockout(

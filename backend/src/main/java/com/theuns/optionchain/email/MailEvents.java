@@ -27,4 +27,35 @@ public final class MailEvents {
    * "We signed out a device because of unusual activity" - refresh-token reuse (AUTH_DESIGN 5.3).
    */
   public record SessionRevokedNotice(String to) {}
+
+  /** Step 3.4: "Reset your password" link (token in the URL fragment). */
+  public record PasswordResetMail(String to, String token, long validMinutes) {
+    @Override
+    public String toString() {
+      return "PasswordResetMail[to=" + to + ", token=<redacted>]";
+    }
+  }
+
+  /** "Your password was changed" - after a reset or a change. */
+  public record PasswordChangedNotice(String to) {}
+
+  /** "Confirm your new email address" - sent to the NEW address only. */
+  public record EmailChangeConfirmMail(String to, String token) {
+    @Override
+    public String toString() {
+      return "EmailChangeConfirmMail[to=" + to + ", token=<redacted>]";
+    }
+  }
+
+  /** To the OLD address when a change is requested (nothing has changed yet). */
+  public record EmailChangeRequestedNotice(String to) {}
+
+  /**
+   * To an address that already has an account, when someone asks to move another account to it (no
+   * token; the requester gets the same 202 as on success - no enumeration).
+   */
+  public record EmailChangeAddressInUseNotice(String to) {}
+
+  /** To the OLD address after the change was confirmed. */
+  public record EmailChangedNotice(String to) {}
 }

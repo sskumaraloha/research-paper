@@ -69,6 +69,70 @@ public class MailEventListener {
         "session-revoked");
   }
 
+  @Async("mailExecutor")
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void on(MailEvents.PasswordResetMail event) {
+    String link = baseUrl + "/app/reset-password#token=" + event.token();
+    send(
+        templates.render(
+            "reset-password",
+            event.to(),
+            "Reset your password",
+            Map.of("link", link, "minutes", Long.toString(event.validMinutes()))),
+        "password-reset");
+  }
+
+  @Async("mailExecutor")
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void on(MailEvents.PasswordChangedNotice event) {
+    send(
+        templates.render("password-changed", event.to(), "Your password was changed", Map.of()),
+        "password-changed");
+  }
+
+  @Async("mailExecutor")
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void on(MailEvents.EmailChangeConfirmMail event) {
+    String link = baseUrl + "/app/confirm-email#token=" + event.token();
+    send(
+        templates.render(
+            "confirm-email-change",
+            event.to(),
+            "Confirm your new email address",
+            Map.of("link", link)),
+        "email-change-confirm");
+  }
+
+  @Async("mailExecutor")
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void on(MailEvents.EmailChangeRequestedNotice event) {
+    send(
+        templates.render(
+            "email-change-requested",
+            event.to(),
+            "An email address change was requested",
+            Map.of()),
+        "email-change-requested");
+  }
+
+  @Async("mailExecutor")
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void on(MailEvents.EmailChangeAddressInUseNotice event) {
+    send(
+        templates.render(
+            "email-change-in-use", event.to(), "Someone tried to use your email address", Map.of()),
+        "email-change-in-use");
+  }
+
+  @Async("mailExecutor")
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void on(MailEvents.EmailChangedNotice event) {
+    send(
+        templates.render(
+            "email-changed", event.to(), "Your account email address was changed", Map.of()),
+        "email-changed");
+  }
+
   private void send(EmailMessage message, String kind) {
     try {
       email.send(message);

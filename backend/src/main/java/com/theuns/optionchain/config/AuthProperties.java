@@ -39,7 +39,8 @@ public record AuthProperties(
   public record Password(
       @Min(12) int minLength, @Min(64) @Max(1024) int maxLength, @NotBlank String denyList) {}
 
-  public record EmailToken(@NotNull Duration verifyTtl) {}
+  public record EmailToken(
+      @NotNull Duration verifyTtl, @NotNull Duration resetTtl, @NotNull Duration emailChangeTtl) {}
 
   /**
    * Access JWT (AUTH_DESIGN 5.1, ADR-007). {@code keys} = JWK set JSON (EC P-256, with private
@@ -74,7 +75,12 @@ public record AuthProperties(
       @NotNull @Valid Limit verifyPerIp,
       @NotNull @Valid Limit loginPerIp,
       @NotNull @Valid Limit refreshPerIp,
-      @NotNull @Valid Limit refreshPerFamily) {}
+      @NotNull @Valid Limit refreshPerFamily,
+      @NotNull @Valid Limit forgotPerIp,
+      @NotNull @Valid Limit resetPerIp,
+      @NotNull @Valid Limit changePasswordPerUser,
+      @NotNull @Valid Limit changeEmailPerUser,
+      @NotNull @Valid Limit confirmEmailPerIp) {}
 
   public record Limit(@Min(1) int capacity, @NotNull Duration period) {}
 }

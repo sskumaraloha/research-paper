@@ -14,13 +14,16 @@ import com.theuns.optionchain.service.auth.AuthResults.RefreshReused;
 import com.theuns.optionchain.service.auth.AuthResults.Refreshed;
 import com.theuns.optionchain.service.auth.EmailVerificationService;
 import com.theuns.optionchain.service.auth.LoginService;
+import com.theuns.optionchain.service.auth.PasswordResetService;
 import com.theuns.optionchain.service.auth.RegisterCommand;
 import com.theuns.optionchain.service.auth.RegistrationService;
 import com.theuns.optionchain.service.auth.SessionService;
+import com.theuns.optionchain.web.controller.auth.AuthDtos.ForgotPasswordRequest;
 import com.theuns.optionchain.web.controller.auth.AuthDtos.LoginRequest;
 import com.theuns.optionchain.web.controller.auth.AuthDtos.RefreshRequest;
 import com.theuns.optionchain.web.controller.auth.AuthDtos.RegisterRequest;
 import com.theuns.optionchain.web.controller.auth.AuthDtos.ResendVerificationRequest;
+import com.theuns.optionchain.web.controller.auth.AuthDtos.ResetPasswordRequest;
 import com.theuns.optionchain.web.controller.auth.AuthDtos.StatusResponse;
 import com.theuns.optionchain.web.controller.auth.AuthDtos.TokenResponse;
 import com.theuns.optionchain.web.controller.auth.AuthDtos.UserSummary;
@@ -43,7 +46,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Public auth endpoints of Step 3.2 (AUTH_DESIGN 2-3). */
+/** Auth endpoints (AUTH_DESIGN 2-5, 14): register, verify, login, refresh, logout, reset. */
 @RestController
 @RequestMapping(path = "/api/v1/auth", produces = MediaType.APPLICATION_JSON_VALUE)
 public class AuthController {
@@ -52,6 +55,7 @@ public class AuthController {
   private final EmailVerificationService verification;
   private final LoginService login;
   private final SessionService sessions;
+  private final PasswordResetService passwordReset;
   private final ClientIpResolver clientIp;
 
   public AuthController(
@@ -59,11 +63,13 @@ public class AuthController {
       EmailVerificationService verification,
       LoginService login,
       SessionService sessions,
+      PasswordResetService passwordReset,
       ClientIpResolver clientIp) {
     this.registration = registration;
     this.verification = verification;
     this.login = login;
     this.sessions = sessions;
+    this.passwordReset = passwordReset;
     this.clientIp = clientIp;
   }
 
@@ -167,6 +173,26 @@ public class AuthController {
       @Valid @RequestBody ResendVerificationRequest body, HttpServletRequest request) {
     verification.resend(body.email(), clientIp.resolve(request));
     return accepted();
+  }
+
+  /** AUTH_DESIGN 14.2: always 202 CHECK_EMAIL (no enumeration). */
+  @PostMapping(path = "/forgot-password", consumes = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<StatusResponse> forgotPassword(
+      @Valid @RequestBody ForgotPasswordRequest body, HttpServletRequest request) {
+    passwordReset.forgot(body.email(), clientIp.resolve(request));
+    return accepted();
+  }
+
+  /** Single-use token from the mail; revokes every session of the account. */
+  @PostMapping(path = "/reset-password", consumes = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<Void> resetPassword(
+      @Valid @RequestBody ResetPasswordRequest body, HttpServletRequest request) {
+    passwordReset.reset(
+        body.token(),
+        body.newPassword(),
+        clientIp.resolve(request),
+        request.getHeader(HttpHeaders.USER_AGENT));
+    return ResponseEntity.noContent().build();
   }
 
   private static ResponseEntity<StatusResponse> accepted() {

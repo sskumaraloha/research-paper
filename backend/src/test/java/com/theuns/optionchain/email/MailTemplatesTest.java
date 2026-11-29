@@ -33,4 +33,31 @@ class MailTemplatesTest {
     assertThat(new MailEvents.VerificationMail("a@b.test", "SECRET-TOKEN").toString())
         .doesNotContain("SECRET-TOKEN");
   }
+
+  @Test
+  void step34TemplatesRenderCompletelyAndNoticesCarryNoToken() {
+    MailTemplates t = new MailTemplates();
+    Map<String, Map<String, String>> templates =
+        Map.of(
+            "reset-password",
+                Map.of("link", "https://x.test/app/reset-password#token=abc", "minutes", "60"),
+            "password-changed", Map.of(),
+            "confirm-email-change", Map.of("link", "https://x.test/app/confirm-email#token=abc"),
+            "email-change-requested", Map.of(),
+            "email-change-in-use", Map.of(),
+            "email-changed", Map.of());
+    templates.forEach(
+        (name, values) -> {
+          EmailMessage m = t.render(name, "a@example.test", "Subject", values);
+          assertThat(m.text()).as(name).doesNotContain("{{").isNotBlank();
+          assertThat(m.html()).as(name).doesNotContain("{{").contains("<h1");
+          if (values.isEmpty()) {
+            assertThat(m.text()).as(name).doesNotContain("token");
+          }
+        });
+    assertThat(new MailEvents.PasswordResetMail("a@b.test", "SECRET-TOKEN", 60).toString())
+        .doesNotContain("SECRET-TOKEN");
+    assertThat(new MailEvents.EmailChangeConfirmMail("a@b.test", "SECRET-TOKEN").toString())
+        .doesNotContain("SECRET-TOKEN");
+  }
 }

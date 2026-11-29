@@ -14,6 +14,11 @@ public interface PasswordResetTokenRepository extends JpaRepository<PasswordRese
   @Query("select t from PasswordResetToken t where t.tokenHash = :tokenHash")
   Optional<PasswordResetToken> findByTokenHash(@Param("tokenHash") String tokenHash);
 
+  /** Reset: row lock so two parallel submits of one token cannot both succeed (replay). */
+  @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+  @Query("select t from PasswordResetToken t where t.tokenHash = :tokenHash")
+  Optional<PasswordResetToken> findByTokenHashForUpdate(@Param("tokenHash") String tokenHash);
+
   /** A new reset request invalidates older unused ones (ix_prt_user_used). */
   @Modifying(flushAutomatically = true, clearAutomatically = true)
   @Query(

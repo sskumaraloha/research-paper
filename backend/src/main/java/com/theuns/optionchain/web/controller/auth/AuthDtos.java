@@ -81,9 +81,47 @@ public final class AuthDtos {
       java.time.Instant createdAt,
       java.util.List<String> linkedProviders) {}
 
+  /** Step 3.4: forgot-password (same shape as resend). */
+  public record ForgotPasswordRequest(@NotBlank @Size(max = 254) @Email String email) {}
+
+  public record ResetPasswordRequest(
+      @NotBlank @Size(max = 64) String token, @NotNull @Size(max = 1024) String newPassword) {
+    @Override
+    public String toString() {
+      return "ResetPasswordRequest[token=<redacted>, newPassword=<redacted>]";
+    }
+  }
+
+  public record ChangePasswordRequest(
+      @NotNull @Size(max = 1024) String currentPassword,
+      @NotNull @Size(max = 1024) String newPassword) {
+    @Override
+    public String toString() {
+      return "ChangePasswordRequest[<redacted>]";
+    }
+  }
+
+  public record ChangeEmailRequest(
+      @NotBlank @Size(max = 254) @Email @Pattern(regexp = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+          String newEmail,
+      @NotNull @Size(max = 1024) String currentPassword) {
+    @Override
+    public String toString() {
+      return "ChangeEmailRequest[newEmail=" + newEmail + ", currentPassword=<redacted>]";
+    }
+  }
+
+  public record ConfirmEmailChangeRequest(@NotBlank @Size(max = 64) String token) {
+    @Override
+    public String toString() {
+      return "ConfirmEmailChangeRequest[token=<redacted>]";
+    }
+  }
+
   /** Same body for every register/resend outcome (no enumeration). */
   public record StatusResponse(String status) {
     public static final StatusResponse CHECK_EMAIL = new StatusResponse("CHECK_EMAIL");
     public static final StatusResponse VERIFIED = new StatusResponse("VERIFIED");
+    public static final StatusResponse EMAIL_CHANGED = new StatusResponse("EMAIL_CHANGED");
   }
 }

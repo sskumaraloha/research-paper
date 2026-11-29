@@ -92,6 +92,20 @@ public class User {
     return this;
   }
 
+  /** New password (reset or change): new hash + token_version++ (old access tokens die). */
+  public void changePassword(String newHash, Instant now) {
+    this.passwordHash = Objects.requireNonNull(newHash);
+    incrementTokenVersion(now);
+  }
+
+  /** Confirmed email change: the new address is proven, so it is verified from now on. */
+  public void changeEmail(String newEmail, String newEmailNormalized, Instant now) {
+    this.email = Objects.requireNonNull(newEmail);
+    this.emailNormalized = Objects.requireNonNull(newEmailNormalized);
+    verifyEmail(now);
+    this.updatedAt = now;
+  }
+
   /** Marks the email verified and activates the account (ck_users_verified). */
   public void verifyEmail(Instant now) {
     this.emailVerifiedAt = now;

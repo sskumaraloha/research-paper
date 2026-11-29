@@ -71,6 +71,7 @@ class AuthControllerTest {
   @MockitoBean com.theuns.optionchain.service.auth.LoginService login;
   @MockitoBean com.theuns.optionchain.service.auth.SessionService sessions;
   @MockitoBean org.springframework.security.oauth2.jwt.JwtDecoder jwtDecoder;
+  @MockitoBean com.theuns.optionchain.service.auth.PasswordResetService passwordReset;
 
   @Test
   void registerIsPublicAndAnswers202CheckEmail() throws Exception {
@@ -263,5 +264,73 @@ class AuthControllerTest {
         .andExpect(header().string("X-Frame-Options", "DENY"))
         .andExpect(content().string(containsString("Confirm my email address")));
     mvc.perform(post("/app/verify-email.html")).andExpect(status().isForbidden());
+  }
+
+  @Test
+  void forgotPasswordIsPublicAndAlways202() throws Exception {
+    mvc.perform(
+            post("/api/v1/auth/forgot-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"asha@example.test\"}"))
+        .andExpect(status().isAccepted())
+        .andExpect(content().json("{\"status\":\"CHECK_EMAIL\"}", true));
+    verify(passwordReset).forgot("asha@example.test", "127.0.0.1");
+    mvc.perform(
+            post("/api/v1/auth/forgot-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"not-an-email\"}"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void resetPasswordIsPublic204AndMapsTokenAndPolicyErrors() throws Exception {
+    String body =
+        "{\"token\":\"" + "a".repeat(43) + "\",\"newPassword\":\"correct horse battery staple\"}";
+    mvc.perform(
+            post("/api/v1/auth/reset-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isNoContent());
+    doThrow(
+            new ApiException(
+                ProblemType.TOKEN_INVALID, "Link invalid or expired - request a new one."))
+        .doThrow(
+            new ValidationFailedException(
+                List.of(new ProblemFactory.FieldError("newPassword", "PASSWORD_COMMON"))))
+        .when(passwordReset)
+        .reset(anyString(), anyString(), anyString(), any());
+    mvc.perform(
+            post("/api/v1/auth/reset-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.type").value(TYPE + "token-invalid"));
+    mvc.perform(
+            post("/api/v1/auth/reset-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.type").value(TYPE + "validation-failed"))
+        .andExpect(jsonPath("$.errors[0].code").value("PASSWORD_COMMON"));
+    mvc.perform(
+            post("/api/v1/auth/reset-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"x\",\"newPassword\":\"y\",\"extra\":1}"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void resetAndConfirmLandingPagesArePublicWithTheStrictCsp() throws Exception {
+    for (String page : List.of("/app/reset-password", "/app/confirm-email")) {
+      mvc.perform(get(page)).andExpect(status().isOk());
+      mvc.perform(get(page + ".html"))
+          .andExpect(status().isOk())
+          .andExpect(header().string("Content-Security-Policy", SecurityConfig.PAGE_CSP))
+          .andExpect(header().string("Referrer-Policy", "no-referrer"));
+    }
+    mvc.perform(get("/app/reset-password.html"))
+        .andExpect(content().string(containsString("Set new password")));
+    mvc.perform(get("/app/confirm-email.html"))
+        .andExpect(content().string(containsString("Confirm my new email address")));
   }
 }

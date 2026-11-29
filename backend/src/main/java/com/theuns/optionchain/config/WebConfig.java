@@ -11,5 +11,9 @@ public class WebConfig implements WebMvcConfigurer {
   @Override
   public void addViewControllers(ViewControllerRegistry registry) {
     registry.addViewController("/app/verify-email").setViewName("forward:/app/verify-email.html");
+    registry
+        .addViewController("/app/reset-password")
+        .setViewName("forward:/app/reset-password.html");
+    registry.addViewController("/app/confirm-email").setViewName("forward:/app/confirm-email.html");
   }
 }

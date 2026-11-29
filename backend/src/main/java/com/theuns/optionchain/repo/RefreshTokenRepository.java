@@ -47,6 +47,17 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
       @Param("reason") RevokeReason reason,
       @Param("now") Instant now);
 
+  /** Password change: every session except the caller's own family (ix_rt_user_active). */
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query(
+      "update RefreshToken t set t.revokedAt = :now, t.revokeReason = :reason"
+          + " where t.user.id = :userId and t.revokedAt is null and t.familyId <> :keepFamilyId")
+  int revokeAllForUserExcept(
+      @Param("userId") Long userId,
+      @Param("keepFamilyId") java.util.UUID keepFamilyId,
+      @Param("reason") RevokeReason reason,
+      @Param("now") Instant now);
+
   /**
    * Active sessions of a user = families with a current (not rotated, not revoked, not expired)
    * token (ix_rt_user_active). Newest first.

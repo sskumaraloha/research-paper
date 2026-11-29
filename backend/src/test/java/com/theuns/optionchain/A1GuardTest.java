@@ -68,6 +68,12 @@ class A1GuardTest {
   @org.springframework.test.context.bean.override.mockito.MockitoBean
   org.springframework.security.oauth2.jwt.JwtDecoder jwtDecoder;
 
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  com.theuns.optionchain.service.auth.PasswordResetService passwordResetService;
+
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  com.theuns.optionchain.service.account.AccountService accountService;
+
   @Test
   void noEndpointAcceptsOrReturnsA1Data() {
     List<String> violations = new ArrayList<>();

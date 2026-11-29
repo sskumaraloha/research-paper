@@ -17,6 +17,11 @@ public interface EmailVerificationTokenRepository
   @Query("select t from EmailVerificationToken t where t.tokenHash = :tokenHash")
   Optional<EmailVerificationToken> findByTokenHash(@Param("tokenHash") String tokenHash);
 
+  /** Email-change confirm: row lock so one token cannot be applied twice in parallel. */
+  @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+  @Query("select t from EmailVerificationToken t where t.tokenHash = :tokenHash")
+  Optional<EmailVerificationToken> findByTokenHashForUpdate(@Param("tokenHash") String tokenHash);
+
   /**
    * "Only the latest token works": marks the user's older unused tokens used (ix_evt_user_purpose).
    */

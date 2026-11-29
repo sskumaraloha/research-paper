@@ -42,6 +42,14 @@ public class JwtService {
   public record AccessToken(String value, Instant expiresAt) {}
 
   public AccessToken issue(User user, Instant authTime) {
+    return issue(user, authTime, null);
+  }
+
+  /**
+   * {@code sid} = the refresh-token family (session) the token belongs to, so "keep the current
+   * session" (password change) and "current" in a session list can be decided server-side.
+   */
+  public AccessToken issue(User user, Instant authTime, java.util.UUID sessionId) {
     Instant now = clock.instant();
     Instant exp = now.plus(cfg.ttl());
     JWTClaimsSet claims =
@@ -55,6 +63,7 @@ public class JwtService {
             .claim("ver", user.getTokenVersion())
             .claim("amr", List.of("pwd"))
             .claim("auth_time", authTime.getEpochSecond())
+            .claim("sid", sessionId == null ? null : sessionId.toString())
             .build();
     JWSHeader header =
         new JWSHeader.Builder(JWSAlgorithm.ES256)

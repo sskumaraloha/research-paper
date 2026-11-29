@@ -42,20 +42,22 @@ corepack enable
 pnpm install --frozen-lockfile
 pnpm lint
 pnpm typecheck
+pnpm test        # unit tests (Vitest)
 ```
 
 ### Backend branch
 
 ```bash
 cd backend
-./mvnw verify
+./mvnw verify            # unit + web-slice tests, then *IT integration tests (needs Docker: Testcontainers MySQL 8.4)
+./mvnw verify -DskipITs  # without Docker: integration tests explicitly skipped
 ```
 
 ## How to run
 
 - Extension: see [extension/README.md](extension/README.md) - `pnpm --filter @ocl/extension build`, then load `extension/dist` unpacked (dev: `pnpm --filter @ocl/extension dev`).
-- Backend locally: _placeholder - added with the backend skeleton and docker-compose._
-- Tests: see [docs/TEST_STRATEGY.md](docs/TEST_STRATEGY.md); commands added as test suites land.
+- Backend locally: `cd backend && SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run` (needs a local MySQL 8.4 at `localhost:3306/optionchain` - docker-compose comes with the persistence step). Health: `GET /actuator/health`, `/actuator/health/readiness`.
+- Tests: see [docs/TEST_STRATEGY.md](docs/TEST_STRATEGY.md). Frontend: `pnpm test` (unit, repo root); `pnpm --filter @ocl/extension test:e2e` after a build (Playwright). Backend: `./mvnw verify`.
 
 ## Secrets
 

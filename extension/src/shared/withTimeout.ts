@@ -1,8 +1,17 @@
-/** Rejects with a TimeoutError if the promise does not settle in `ms` (F3: request timeouts). */
-export function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+/**
+ * Rejects if the promise does not settle in `ms` (F3: request timeouts). By default the
+ * rejection is `Error('TIMEOUT: ...')`; `onTimeout` lets a caller supply its own error
+ * (the message bus uses AppError MESSAGE_TIMEOUT). Step 2.3 added `onTimeout`.
+ */
+export function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  label: string,
+  onTimeout?: () => Error,
+): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
-      reject(new Error(`TIMEOUT: ${label} after ${String(ms)} ms`));
+      reject(onTimeout?.() ?? new Error(`TIMEOUT: ${label} after ${String(ms)} ms`));
     }, ms);
     promise.then(
       (value) => {

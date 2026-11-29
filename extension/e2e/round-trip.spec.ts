@@ -89,9 +89,10 @@ test('control: service-worker console errors are captured by the fixture', async
   context,
   problems,
 }) => {
-  const [worker] = context.serviceWorkers();
-  expect(worker).toBeDefined();
-  await worker?.evaluate(() => {
+  // Step 2.3 fix: wait for the worker to register (reading serviceWorkers() right after
+  // launch raced with registration and failed ~1 run in 2).
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  await worker.evaluate(() => {
     console.error('OCL_SW_CONTROL');
   });
   await expect.poll(() => problems.map((p) => p.text)).toContain('OCL_SW_CONTROL');

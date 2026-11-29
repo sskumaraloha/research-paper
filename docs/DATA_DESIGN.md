@@ -527,7 +527,7 @@ The endpoints and flows in AUTH_DESIGN are unchanged; only storage names and typ
 
 | File | Tables | Roadmap step |
 |---|---|---|
-| `V1__baseline_conventions.sql` | none - documents charset/collation, verifies `@@time_zone`-independence | 1.5 |
+| `V1__baseline.sql` (created Step 2.4, owner's name; was planned as `V1__baseline_conventions.sql`) | none - conventions comment + `SELECT 1` | 2.4 (done) |
 | `V2__create_users_and_consents.sql` | `users`, `consents` | 2.1 |
 | `V3__create_email_and_reset_tokens.sql` | `email_verification_tokens`, `password_reset_tokens` | 2.2 |
 | `V4__create_refresh_tokens.sql` | `refresh_tokens` | 2.3 |
@@ -772,7 +772,8 @@ the vault step (4.1); alternative: keep the key only in offscreen-document memor
 
 | Key | Value | Encrypted? |
 |---|---|---|
-| `vault.kite` | `{v, kdf:{alg:'PBKDF2-SHA-256', iterations, salt}, iv, ct}` - plaintext inside = `{apiKey, apiSecret}` | **Yes** AES-GCM; AAD = `"vault.kite"` + `v` |
+| `vault.meta` | `{v, kdf:{alg:'PBKDF2-SHA-256', iterations, salt}, check:{iv, ct}, createdAt}` - KDF parameters of the vault + an encrypted constant that proves the passphrase (added Step 2.3, ADR-028) | Check value AES-GCM; AAD `"vault.check:v1"` |
+| `vault.kite` | `{v, kdf:{alg:'PBKDF2-SHA-256', iterations, salt}, iv, ct}` - plaintext inside = `{apiKey, apiSecret}`; `kdf` must equal `vault.meta.kdf` | **Yes** AES-GCM; AAD = `"vault.kite:v1"` |
 | `vault.gemini` | same shape - plaintext `{apiKey}` (separate blob so AI can be forgotten without touching Kite) | **Yes** |
 | `auth.refresh` | `{v, refreshToken, expiresAt, userPublicId}` (ADR-019) | No - residual risk in AUTH_DESIGN 6 |
 | `prefs` | `{v, data:<same allow-list as 1.13>, version, updatedAt, syncedVersion}` | No (non-sensitive) |

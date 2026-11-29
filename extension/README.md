@@ -11,7 +11,8 @@ React 18 + Vite 8 + CRXJS (ADR-011), TypeScript strict. Permissions and CSP:
 | `pnpm build` | Production build into `extension/dist`. |
 | `pnpm scan` | Bundle scan of `dist` - fails on mock markers, `localhost`, `eval`, `chrome.storage.sync`, order endpoints, source maps. |
 | `pnpm test:e2e` | Playwright: loads `dist` into Chromium and checks the ping round trip and zero console errors in every context. Run `pnpm build` first. |
-| `pnpm typecheck` | Type-checks config, app, worker and e2e code (four tsconfigs). |
+| `pnpm typecheck` | Type-checks config, app, core (without DOM types), worker, unit-test and e2e code (six tsconfigs). |
+| `pnpm test` (repo root) | Vitest unit tests for `packages/*` and `extension/test` (Node; fake chrome.* and fake IndexedDB). |
 
 Build flags: `OCL_KITE_CONTENT_SCRIPT=1` adds the (empty) kite.zerodha.com content
 script and its host permission (off by default, ADR-008). `OCL_OMIT_KEY=1` drops the
@@ -45,3 +46,17 @@ The Step 2.2 "ping" shows the message path working end to end:
 side panel -> service worker -> (creates) offscreen document -> Web Worker -> back,
 every message checked with a zod schema and a sender check, each hop time-stamped
 and shown in the side panel.
+
+## Core libraries (Step 2.3) - `src/core/` and `packages/shared/`
+
+Non-UI building blocks. None of them imports React or uses the DOM (checked by ESLint,
+by a unit test, and by type-checking `src/core` without DOM types).
+
+| Module | Where | Plain explanation | Spring analogy |
+|---|---|---|---|
+| AppError | `packages/shared/src/errors` | One error type everywhere: `code`, `userMessage` (safe to show), `safeDetails` (safe to log/send), `cause` (stays local). | A custom `RuntimeException` with an error-code enum, mapped by `@ControllerAdvice`. |
+| Logger | `packages/shared/src/logger` | Levels debug/info/warn/error; every message and data object is redacted first (password, passphrase, token, secret, api key, authorization, ... at any depth, any case; plus Bearer/JWT/`?key=` patterns in text). | SLF4J with a masking Logback converter. |
+| Message bus | `packages/shared/src/bus` (contracts), `src/core/bus` (transport) | Each message type declares its zod payload/response schema, who may send it, who answers, a timeout and whether it is sensitive. The receiver works out the real sender from Chrome's data (extension id + page URL), never from the message. Errors come back as AppError. | `@RequestMapping` + `@Valid` DTOs + `@PreAuthorize` + a client with a read timeout. |
+| chrome.storage wrapper | `src/core/storage` | Every key declared once with area (`local` or `session` - `sync` does not exist) and zod schema; invalid values are refused on write and reported on read. | A typed repository that validates on save and load. |
+| IndexedDB | `src/core/idb` | Database `optionchain` v1 with six stores; versioned migrations run in order in one transaction; a failing migration leaves the old version and data untouched; never opens a newer database. | Flyway for the browser database. |
+| Vault | `src/core/vault` | Kite and Gemini keys encrypted with AES-GCM-256; key from the passphrase via PBKDF2-SHA-256 (600,000 iterations minimum). Unlock keeps the key only in `storage.session` (memory). Auto-lock after idle/absolute limits; wrong-passphrase back-off; change passphrase; wipe. | Jasypt-style encryption with the key derived from the user's password. |

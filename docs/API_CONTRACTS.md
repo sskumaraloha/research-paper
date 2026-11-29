@@ -115,7 +115,10 @@ messages) to UI text.
 | `email-not-verified` | 403 | Correct password, email unverified | Verify notice + resend |
 | `account-deletion-pending` | 403 | GRACE_PERIOD deletion pending | Offer "Cancel deletion" |
 | `recent-auth-required` | 403 | Sensitive action needs fresh password | Ask password -> `/auth/reauth` -> retry |
+| `forbidden` | 403 | Authenticated but not allowed (added Step 2.4, ADR-029) | Bug / refresh session |
 | `not-found` | 404 | Resource missing or not yours | Refresh list |
+| `method-not-allowed` | 405 | HTTP method not supported for the resource (added Step 2.4) | Bug |
+| `not-acceptable` | 406 | Client does not accept JSON (added Step 2.4) | Bug |
 | `consent-version-outdated` | 409 | Terms/privacy version changed; body `currentVersions` | Show consent screen |
 | `account-link-required` | 409 | Google email belongs to an existing account | "Sign in with password, then link Google" |
 | `email-unavailable` | 409 | New email taken at confirm time | Message on landing page |
@@ -150,10 +153,14 @@ messages) to UI text.
 // request
 { v: 1, id: string /* uuid */, type: MessageType, payload: unknown }
 // response
-{ v: 1, id: string, ok: true, data: unknown } | { v: 1, id: string, ok: false, error: { code: AppErrorCode, message: string, retryable: boolean } }
+{ v: 1, id: string, ok: true, data: unknown } | { v: 1, id: string, ok: false, error: { code: AppErrorCode, message: string, retryable: boolean, details?: SafeDetails } }
 // event (no response): { v: 1, type: EventType, payload: unknown }
 ```
 
+- Implemented in Step 2.3 (ADR-028): contracts + AppError in `packages/shared/src/{bus,errors}`,
+  transport in `extension/src/core/bus` (client, server, sender check). `details` carries
+  `AppError.safeDetails` (e.g. `VAULT_WAIT {until}`), redacted again; the error's `cause`
+  never crosses contexts. The response `id` echoes the request id (`''` if the request had none).
 - Transport: `chrome.runtime.sendMessage` for request/response;
   long-lived `chrome.runtime.connect` ports for streams (`chain:<id>`,
   `ai:<id>`); `postMessage` between the offscreen document and its workers.

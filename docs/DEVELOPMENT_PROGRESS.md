@@ -1,7 +1,7 @@
 # Development Progress
 
 Single source of truth for step status. Read before every step, update after
-(CLAUDE.md rule W3). Last updated: 2026-11-29 (Step 2.1).
+(CLAUDE.md rule W3). Last updated: 2026-11-29 (Step 2.2).
 
 ## Completed steps
 
@@ -17,6 +17,7 @@ Single source of truth for step status. Read before every step, update after
 | 1.3 | Data design (owner's pack) | Completed | 2026-11-29 | DATA_DESIGN.md: MySQL DDL for 13 tables (owner's 13 minus journal_entries per ADR-006, plus mfa_challenges), collation decision, A1 schema checklist + guard test, Flyway strategy, IndexedDB v1 (6 stores, migrations, quota, retention job), chrome.storage map, retention/deletion rules, 77/77 requirements mapped. AUTH_DESIGN section 1 superseded. Committed and pushed 2026-11-29 together with Step 1.4 (commit 'docs: Steps 1.3 data design and 1.4 Kite integration design'). |
 | 1.4 | Kite Connect integration design (owner's pack) | Completed | 2026-11-29 | KITE_INTEGRATION_DESIGN.md: onboarding (plan price in config), redirect fallback F1/F2 (D13), vault (AES-GCM 256, PBKDF2 600k per OWASP), login + token exchange in extension, state machine + daily expiry, 11 Kite calls K1-K11 with endpoint/limit/errors/handling, rate-limit config, error mapping, WebSocket (parser, watchdog, reconnect, limit guard), offsite basket, market-hours matrix. 14 open items. Committed and pushed 2026-11-29 together with Step 1.3. |
 | 1.5 | Analytics engine design (owner's pack) | Completed | 2026-11-29 | ANALYTICS_DESIGN.md: engine rules (pure TS, zod, integer paise + cross-multiplication, BigInt max pain), PCR, max pain (lot handling, tie rule), OI change (baseline order; quote has no prev-day OI), build-up (bps thresholds), S/R (tie rules), stance (5 labels, weighted votes, config), ATM; 28 worked examples = fixtures; invariants per metric. Delivered after 1.6. AI_DESIGN stance enum aligned. Committed and pushed 2026-11-29. |
+| 2.2 | Extension skeleton (MV3 + React + Vite) (owner's pack) | Completed | 2026-11-29 | CRXJS 3 + Vite 8 + React 18: service worker, side panel, popup, options, offscreen page, Web Worker, empty Kite content script (flag, ADR-008). Manifest: sidePanel, offscreen, storage, identity, alarms; host api.kite.trade only. Strict CSP. Stable ID meifdjhfogjajeieamkoadpeigcaglpp via public key. Dev HMR + prod build + bundle scan. Typed zod ping SP->SW->offscreen->worker->back rendered in React. Playwright e2e 5/5 (x4 runs) incl. hidden-context error capture. PERMISSIONS_JUSTIFICATION.md, extension/README.md (contexts in plain language), ADR-027. Committed and pushed 2026-11-29. |
 | 2.1 | Monorepo scaffold and tooling (owner's pack, Phase 2 Foundation) | Completed | 2026-11-29 | Frontend: pnpm 12.21.0 workspace (extension, packages/analytics, packages/shared), TS 6.0.3 strict base, ESLint 10 + typescript-eslint strictTypeChecked, Prettier, EditorConfig, .nvmrc 22.23.5, lockfile. Backend: Maven wrapper 3.9.11 (SHA-256 pinned), Boot 3.5.16 parent, enforcer (Java 21, Maven 3.9+, no H2, pinned plugins), Spotless. Both: .gitignore, .env.example (names only), gitleaks 8.30.1 pre-commit hook, README. ADR-024..026, DEPENDENCIES.md. Committed and pushed 2026-11-29. |
 | 1.8 | Implementation plan and test strategy (owner's pack) | Completed | 2026-11-29 | IMPLEMENTATION_PLAN.md (58 roadmap steps 2.1-14.5 + re-inserted foundation steps 2.0a-c, 4.0a-d; ordered tasks, deps, files). TEST_STRATEGY.md (12 test types, mock servers incl. real Kite binary WS format and Gemini SSE, mock exclusion + bundle scan, coverage gates, CI matrix, 204 planned test IDs). Traceability matrix Test column filled (planned). ADR-020 proposed (Gatling). Phase 1 approval checklist below. Committed and pushed 2026-11-29. |
 | 1.7 | UI/UX design and API contracts (owner's pack) | Completed | 2026-11-29 | FRONTEND_DESIGN.md (surfaces, 14 screens with wireframes, 13-state precedence + per-screen matrix, chain table spec with cell-level updates, theme tokens AA-checked, a11y). API_CONTRACTS.md (36 operations: 24 AUTH_DESIGN + 12 proposed, 26 problem slugs, 39 extension messages + 8 events/ports, 77/77 requirement map). backend/src/main/resources/openapi/openapi.yaml (OpenAPI 3.1 draft, backend branch only). Committed and pushed 2026-11-29. |
@@ -24,7 +25,7 @@ Single source of truth for step status. Read before every step, update after
 
 ## Current step
 
-Step 1.8 done - Phase 1 (design) complete; Steps 1.1-1.8 pushed to frontend and backend. Step 2.1 (owner's Phase 2 - Foundation) done and pushed. Waiting for the next step (W1).
+Step 1.8 done - Phase 1 (design) complete; Steps 1.1-1.8 pushed to frontend and backend. Step 2.2 done and pushed. Waiting for the next step (W1). Open: Kite content script default (ADR-008 vs Step 2.2).
 
 Note: the owner's pack defines Phase 2 as **Foundation** (Step 2.1 = monorepo scaffold). The pack wins over DEVELOPMENT_ROADMAP / IMPLEMENTATION_PLAN numbering (U-26); the plan's foundation tasks 2.0a-c / 4.0a-d are being delivered through the pack's Phase 2 steps and the plan will be re-mapped as pack steps arrive.
 
@@ -135,6 +136,8 @@ None (no code yet).
 | 2026-11-28 | Kite redirect test: owner does a quick console check now, full login test at Step 4.2 | Agent recommendation | B-4 |
 | 2026-11-28 | Backend token storage in extension: access in memory + storage.session, refresh in storage.local (ADR-019) | Owner (Step 1.2) | ADR-019 |
 | 2026-11-29 | `journal_entries` from the Step 1.3 list NOT created in MySQL because of ADR-006 (owner); journal in IndexedDB | Agent (follows ADR-006) | U-30 |
+| 2026-11-29 | Commit and push Step 2.2 | Owner | - |
+| 2026-11-29 | Kite content script built behind OCL_KITE_CONTENT_SCRIPT flag (off; ADR-008 kept); alarms permission added; stable ID via public key; offscreen ready handshake | Agent within owner Step 2.2 | ADR-027 |
 | 2026-11-29 | Commit and push Step 2.1 | Owner | - |
 | 2026-11-29 | Monorepo split across branches: JS workspace on frontend, Maven project on backend, shared root files (README, .gitignore, .editorconfig, gitleaks) on both | Agent (Step 2.1, AS-1) | README |
 | 2026-11-29 | pnpm (ADR-024), Spotless (ADR-025), gitleaks hook (ADR-026); TypeScript 6.0.3 (TS 7 unsupported by typescript-eslint) | Owner step + agent choice | DECISIONS |
@@ -267,6 +270,12 @@ WebSocket URL/limits/packet layout, instruments CSV, quote limits (official page
 | 2026-11-28 | 0.5 | Application tests | - | Not executed (no code exists) |
 | 2026-11-28 | 1.1 | Application tests | - | Not executed (no code exists) |
 | 2026-11-28 | 1.1 | Mermaid render check | node check.js (mermaid 11.17.2 in headless Chromium via Playwright) | Passed after fix: 4/4 diagrams render (first run: 3 parse errors - reserved word OFF, semicolons in messages) |
+| 2026-11-29 | 2.2 | Lint / typecheck / format | pnpm lint; pnpm typecheck (6 tsc projects); pnpm run format:check | Passed (after fixing 65 lint findings: missing Node types, generated files linted, 5 real test-code issues) |
+| 2026-11-29 | 2.2 | Production build + bundle scan | pnpm build; pnpm scan | Passed: 17 files, 11 rules OK |
+| 2026-11-29 | 2.2 | Bundle-scan negative tests | scan dist-dev; scan copy of dist with planted OCL_TEST_ONLY marker | Both exit 1 as expected (localhost; mock + TEST_ONLY markers) |
+| 2026-11-29 | 2.2 | E2E (prod build) | pnpm test:e2e (Playwright 1.63.0, Chromium 1243) | Passed 5/5; --repeat-each 3: 15/15 |
+| 2026-11-29 | 2.2 | E2E (dev build, HMR server) | OCL_E2E_DIST=dist-dev playwright test --grep round-trip (x3) + HMR edit test | Passed after 2 fixes (HMR port; offscreen dev loader + ready handshake); HMR edit reflected in open side panel |
+| 2026-11-29 | 2.2 | Content-script flag | OCL_KITE_CONTENT_SCRIPT=1 pnpm build | Manifest gains content_scripts + kite.zerodha.com host; default build has neither |
 | 2026-11-29 | 2.1 | Frontend lint | pnpm lint (eslint 10.15.0, --max-warnings 0) | Passed (exit 0) |
 | 2026-11-29 | 2.1 | Frontend typecheck | pnpm typecheck (tsc 6.0.3 x3 packages) | Passed (exit 0) after `corepack enable` (first run failed: global pnpm 10.28.0 rejected by engine-strict) |
 | 2026-11-29 | 2.1 | Frontend install | pnpm install --frozen-lockfile | Passed |

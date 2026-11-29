@@ -798,3 +798,33 @@ so the hook works the same on both branches.
   branch of this repository (`claude/ecommerce-modular-monolith-adli2f`,
   commits 5532221 and da6b930); `frontend` and `backend` histories are clean.
 
+## ADR-027: Step 2.2 extension skeleton choices
+
+- **Date:** 2026-11-29
+- **Status:** Accepted (agent, within the owner's Step 2.2)
+
+### Decisions
+1. **Kite content script wired but off by default.** The owner's Step 2.2 asked for an
+   empty content script and a kite.zerodha.com host permission; ADR-008 (owner) says no
+   Kite-page content script in the first release. Both are honoured: the script is built
+   and added to the manifest only with `OCL_KITE_CONTENT_SCRIPT=1`. Making it default
+   needs the owner to revisit ADR-008.
+2. **`alarms` permission added** (owner's expected list): the service worker must wake at
+   fixed times (06:00 expiry, instruments load, auto-lock, clean-up) even when no page is
+   open. Supersedes the "offscreen `setTimeout`, no alarms permission" notes in
+   KITE_INTEGRATION_DESIGN 2.3 and DATA_DESIGN 3.7.
+3. **Stable extension ID** via a committed public key (`extension/config/dev-extension-key.pub.b64`,
+   ID `meifdjhfogjajeieamkoadpeigcaglpp`), kept in production builds for personal use
+   (ADR-021); `OCL_OMIT_KEY=1` for a store upload.
+4. **Offscreen ready handshake.** The offscreen page sends `offscreen.ready` once its
+   listener is registered; the service worker waits for it (5 s timeout) after
+   `createDocument` before forwarding messages. Found in Step 2.2: without it the first
+   message can arrive before the listener exists ("Receiving end does not exist").
+5. **CRXJS dev mode** needs a small dev-only Vite plugin that writes a loader page for the
+   offscreen document (CRXJS only writes loaders for pages named in the manifest), and an
+   explicit HMR port. Production uses `build.rolldownOptions.input` for the offscreen page
+   (Vite 8 deprecates `rollupOptions`).
+6. **E2E coverage of hidden contexts.** Playwright does not expose the offscreen document
+   and its worker as pages; the test attaches to them through the DevTools protocol, and
+   two control tests prove error capture works for the offscreen page and the service worker.
+

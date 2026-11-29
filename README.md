@@ -53,7 +53,7 @@ cd backend
 
 ## How to run
 
-- Extension (load unpacked): _placeholder - added in the MV3 skeleton step._
+- Extension: see [extension/README.md](extension/README.md) - `pnpm --filter @ocl/extension build`, then load `extension/dist` unpacked (dev: `pnpm --filter @ocl/extension dev`).
 - Backend locally: _placeholder - added with the backend skeleton and docker-compose._
 - Tests: see [docs/TEST_STRATEGY.md](docs/TEST_STRATEGY.md); commands added as test suites land.
 

@@ -17,6 +17,21 @@ two weeks old and compatible with the rest of the set (supply-chain caution).
 | prettier | 3.10.1 | Formatting (TS/JSON/YAML; Markdown excluded) | MIT | dprint | Step 2.1 |
 | globals | 17.14.0 | Global variable sets for ESLint | MIT | - | Step 2.1 |
 
+| @types/node | 22.20.5 | Node types for build/test tooling | MIT | - | Step 2.2 |
+
+## Frontend branch - `extension` package (Step 2.2)
+
+| Name | Version | Purpose | Licence | Alternatives considered |
+|---|---|---|---|---|
+| react / react-dom | 18.3.1 | UI (ADR-009, U-24) | MIT | React 19 (U-24: stay on 18) |
+| zod | 4.6.7 (also in `@ocl/shared`) | Runtime validation of every message (F1, F3) | MIT | valibot |
+| vite | 8.3.8 | Bundler/dev server | MIT | - |
+| @vitejs/plugin-react | 6.3.0 | React support for Vite | MIT | - |
+| @crxjs/vite-plugin | 3.0.0 | MV3 build + dev hot reload (ADR-011) | MIT | plain multi-entry Vite (fallback) |
+| @types/chrome | 0.3.7 | `chrome.*` API types | MIT | - |
+| @types/react / @types/react-dom | 18.3.31 / 18.3.7 | React 18 types | MIT | - |
+| @playwright/test | 1.63.0 | E2E tests loading the real extension; same version as the pre-installed Chromium build 1243 | Apache-2.0 | Puppeteer |
+
 Runtime: Node.js 22.23.5 (`.nvmrc`; engines `>=22.13.0 <23`). U-3: Node 22
 leaves maintenance in 2027 - moving to the current LTS line is a later decision.
 

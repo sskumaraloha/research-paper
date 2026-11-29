@@ -6,3 +6,6 @@ docs
 backend
 CLAUDE.md
 *.md
+dist-dev
+test-results
+playwright-report

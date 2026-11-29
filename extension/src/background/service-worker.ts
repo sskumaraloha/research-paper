@@ -1,0 +1,103 @@
+// Background service worker (Step 2.2). Short-lived: Chrome stops it when idle,
+// so it keeps no state in memory that matters (CLAUDE.md F2).
+import {
+  addHop,
+  type OffscreenPingRequest,
+  OffscreenReady,
+  PING_VERSION,
+  PingReply,
+  PingRequest,
+} from '@ocl/shared';
+import { isFromPage } from '../shared/sender';
+import { withTimeout } from '../shared/withTimeout';
+
+const OFFSCREEN_PATH = 'src/offscreen/index.html';
+const SIDEPANEL_PAGE = '/src/sidepanel/index.html';
+const OFFSCREEN_PAGE = '/src/offscreen/index.html';
+const OFFSCREEN_READY_TIMEOUT_MS = 5000;
+const OFFSCREEN_TIMEOUT_MS = 3000;
+
+let creatingOffscreen: Promise<void> | null = null;
+let resolveOffscreenReady: (() => void) | null = null;
+
+/** Resolves when the offscreen page reports that its listener is registered (ready handshake). */
+function waitForOffscreenReady(): Promise<void> {
+  return withTimeout(
+    new Promise<void>((resolve) => {
+      resolveOffscreenReady = resolve;
+    }),
+    OFFSCREEN_READY_TIMEOUT_MS,
+    'offscreen ready',
+  );
+}
+
+/** Creates the single offscreen document if it does not exist yet (ADR-005, reason WORKERS). */
+async function ensureOffscreen(): Promise<void> {
+  const url = chrome.runtime.getURL(OFFSCREEN_PATH);
+  const existing = await chrome.runtime.getContexts({
+    contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT],
+    documentUrls: [url],
+  });
+  if (existing.length > 0) return;
+  creatingOffscreen ??= Promise.all([
+    waitForOffscreenReady(),
+    chrome.offscreen.createDocument({
+      url: OFFSCREEN_PATH,
+      reasons: [chrome.offscreen.Reason.WORKERS],
+      justification:
+        'Hosts Web Workers that decode market data and run analytics, and the Kite WebSocket.',
+    }),
+  ])
+    .then(() => undefined)
+    .finally(() => {
+      creatingOffscreen = null;
+    });
+  await creatingOffscreen;
+}
+
+async function handlePing(request: PingRequest): Promise<PingReply> {
+  await ensureOffscreen();
+  const forward: OffscreenPingRequest = {
+    v: PING_VERSION,
+    type: 'ping.offscreen',
+    target: 'offscreen',
+    id: request.id,
+    hops: addHop(request.hops, 'service-worker', Date.now()),
+  };
+  const raw: unknown = await withTimeout(
+    chrome.runtime.sendMessage(forward),
+    OFFSCREEN_TIMEOUT_MS,
+    'offscreen ping',
+  );
+  return PingReply.parse(raw);
+}
+
+chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+  if (OffscreenReady.safeParse(message).success) {
+    if (isFromPage(sender, OFFSCREEN_PAGE)) resolveOffscreenReady?.();
+    return false;
+  }
+  const parsed = PingRequest.safeParse(message);
+  if (!parsed.success) return false; // not ours (e.g. messages meant for the offscreen document)
+  if (!isFromPage(sender, SIDEPANEL_PAGE)) {
+    sendResponse({
+      v: PING_VERSION,
+      ok: false,
+      id: parsed.data.id,
+      error: { code: 'FORBIDDEN_SENDER', message: 'ping is only accepted from the side panel' },
+    } satisfies PingReply);
+    return false;
+  }
+  handlePing(parsed.data).then(sendResponse, (error: unknown) => {
+    sendResponse({
+      v: PING_VERSION,
+      ok: false,
+      id: parsed.data.id,
+      error: {
+        code: 'PING_FAILED',
+        message: error instanceof Error ? error.message.slice(0, 300) : 'unknown',
+      },
+    } satisfies PingReply);
+  });
+  return true; // keep the channel open for the async reply
+});

@@ -27,3 +27,6 @@ secrets/
 .DS_Store
 *.log
 .tools/
+dist-dev/
+test-results/
+playwright-report/

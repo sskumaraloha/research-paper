@@ -1019,3 +1019,68 @@ the agent's own checks. Every finding was re-verified before action.
 - Iteration upgrade blocks unlock if one slot is corrupt - handle with the vault handlers (4.1).
 - Over-redaction of `instrumentToken` (accepted, ADR-028); `GET /error` directly returns 500 (harmless).
 
+## ADR-033: Step 3.1 auth schema and repositories
+
+- **Date:** 2026-11-29
+- **Status:** Accepted (agent, within the owner's Step 3.1)
+
+### Decisions
+1. **Tables:** consents, email_verification_tokens, password_reset_tokens, refresh_tokens,
+   security_events (users exists since V2). `user_identities`, `totp_secrets`, `recovery_codes`,
+   `mfa_challenges` are **not** created: D2/D3 are not recorded as approved and U-6 says Google
+   sign-in and TOTP come later.
+2. **One migration per table** (V3-V7), exact DATA_DESIGN DDL, each with a `-- REVERSE:` comment;
+   enum-like CHECK columns use `ascii_bin` (case-sensitive, same rule as users.status).
+3. **Mappings checked against Hibernate's validator logic** (read from hibernate-core 6.6.53 and
+   Connector/J 9.7.0 bytecode because no database is available to the agent): `INT UNSIGNED` is
+   reported as `Types.INTEGER`, so `users.token_version` maps to `int` (a `long` would fail
+   `ddl-auto: validate`); `BIGINT UNSIGNED` = `Types.BIGINT` (Long ids); token hashes mapped as
+   `CHAR`; UUIDs as `BINARY(16)`; IPs as `VARBINARY`; enums STRING (accepted against VARCHAR);
+   metadata `JSON` (Map via Jackson).
+4. **Repositories:** auth-critical statements are explicit JPQL (B2) - user by normalised email /
+   public id, token by hash (`PESSIMISTIC_WRITE` = `SELECT ... FOR UPDATE` for refresh rotation),
+   family / all-sessions revocation, supersede older unused tokens, purge by expiry.
+   `ConsentRepository` and `SecurityEventRepository` extend `Repository` (insert + read only, no
+   update/delete methods) and their entities are `@Immutable` (append-only). Security events use
+   keyset pagination on `(created_at, id)`. Entities refuse non-hex token hashes (a raw token can
+   never be stored by mistake) and secret-looking metadata keys.
+5. **Tests:** `@DataJpaTest` + Testcontainers MySQL 8.4.11 per repository (lookups, uniqueness,
+   CHECKs, FKs, EXPLAIN-proven index use), a real two-transaction row-lock test, a cascade-delete
+   test, information_schema checks (all FKs CASCADE/RESTRICT, all time columns DATETIME(6)), and
+   database-free domain-rule unit tests.
+
+## ADR-034: Step 3.2 register and email verification
+
+- **Date:** 2026-11-29
+- **Status:** Accepted (agent, within the owner's Step 3.2)
+
+### Decisions
+1. **Anti-enumeration:** new / existing-unverified / existing-verified all return `202
+   {"status":"CHECK_EMAIL"}`, all run exactly **one** Argon2 hash (proved deterministically by a
+   unit test counting `encode` calls; statistically by an IT comparing median times), and all mail
+   is sent **asynchronously after commit** (`@TransactionalEventListener(AFTER_COMMIT)` + `@Async`
+   executor with MDC propagation). A concurrent duplicate insert (unique key) also returns 202.
+2. **Mail:** `EmailService` port + `SmtpEmailService` (JavaMailSender); templates are plain
+   `.html` + `.txt` files with `{{placeholder}}` and HTML escaping - no template engine dependency.
+   Link base from `app.api-base-url`, token in the URL fragment. Locally SMTP = Mailpit.
+3. **Landing page** `/app/verify-email` (static HTML + JS, own filter chain with a strict page CSP:
+   self script, self connect, no framing, no referrer) is included because the mail link must work;
+   it posts the token only when the user presses Confirm (AUTH_DESIGN 3).
+4. **Reused token fails** (`400 token-invalid`), as the owner's Step 3.2 tests require; AUTH_DESIGN's
+   idempotent re-use `[TA]` is not implemented. Unknown / expired / superseded / used share one message.
+5. **Security chain:** the `/api/v1/auth/**` wildcard is gone (ADR-032 deferral closed); exactly
+   register, verify-email and resend-verification are public POSTs. `anyRequest()` changed from
+   `denyAll()` to `authenticated()` - with no authentication mechanism yet this still refuses
+   everyone, and protects all non-public routes once JWT arrives.
+6. **Rate limits** (Bucket4j + bounded Caffeine cache): register per IP, per normalised email
+   (shared by register and resend - and later forgot-password), resend per IP, verify per IP;
+   values from config (AUTH_DESIGN 12 defaults); 429 + `Retry-After`. Client IP = socket address
+   unless it is a configured trusted proxy (then right-most untrusted X-Forwarded-For hop).
+7. **Password policy:** NFKC, 12..128 code points, no composition rules, deny-list
+   (case-insensitive), not containing the email local part (>= 3 chars); codes
+   `PASSWORD_TOO_SHORT|TOO_LONG|COMMON|CONTAINS_EMAIL` in `errors[]`. The deny-list source is a
+   proposal for U-28 (SecLists, MIT) - see DEPENDENCIES. Startup fails if the list is missing/empty.
+8. **Required config added:** `app.legal.terms-version` / `privacy-version` (`TERMS_VERSION`,
+   `PRIVACY_VERSION`); `app.auth.*` defaults in application.yml; `TRUSTED_PROXIES` optional.
+9. **UUIDv7** in-house (`common/id/UuidV7`, RFC 9562 layout) for public ids (ADR-016 follow-up).
+

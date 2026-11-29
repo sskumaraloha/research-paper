@@ -529,7 +529,7 @@ The endpoints and flows in AUTH_DESIGN are unchanged; only storage names and typ
 |---|---|---|
 | `V1__baseline.sql` (created Step 2.4, owner's name; was planned as `V1__baseline_conventions.sql`) | none - conventions comment + `SELECT 1` | 2.4 (done) |
 | `V2__create_users.sql` (created Step 2.5, owner decision: needed for the local seed user) | `users` (exact DDL of 1.3) | 2.5 (done) |
-| `V3__create_consents.sql` (renumbered in Step 2.5; every planned number below shifts by +1 - numbers are assigned at merge) | `consents` | auth steps |
+| **Actual (Step 3.1, one migration per table):** `V3__create_consents.sql`, `V4__create_email_verification_tokens.sql`, `V5__create_password_reset_tokens.sql`, `V6__create_refresh_tokens.sql`, `V7__create_security_events.sql`. Enum-like CHECK columns (`document`, `purpose`, `revoke_reason`) use `ascii_bin` like `users.status` (case-sensitive CHECK, ADR-032/ADR-033). MFA/Google tables not created (U-6: later). The planned rows below are superseded by these numbers. | 3.1 (done) |
 | `V3__create_email_and_reset_tokens.sql` | `email_verification_tokens`, `password_reset_tokens` | 2.2 |
 | `V4__create_refresh_tokens.sql` | `refresh_tokens` | 2.3 |
 | `V5__create_security_events.sql` | `security_events` | 2.x / 3.x |

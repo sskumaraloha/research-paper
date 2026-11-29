@@ -33,6 +33,12 @@ function waitForOffscreenReady(): Promise<void> {
 
 /** Creates the single offscreen document if it does not exist yet (ADR-005, reason WORKERS). */
 async function ensureOffscreen(): Promise<void> {
+  // Step 2.7 review: a creation already in progress must be awaited BEFORE asking getContexts,
+  // which may already list the document while its listener is not registered yet.
+  if (creatingOffscreen !== null) {
+    await creatingOffscreen;
+    return;
+  }
   const url = chrome.runtime.getURL(OFFSCREEN_PATH);
   const existing = await chrome.runtime.getContexts({
     contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT],

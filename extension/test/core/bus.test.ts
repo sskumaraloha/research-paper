@@ -392,3 +392,27 @@ describe('server start-up', () => {
     expect(() => defineMessage({ ...def, from: [] })).toThrow(/No allowed senders/);
   });
 });
+
+describe('sender policy without getManifest (offscreen document, Step 2.7)', () => {
+  it('falls back to the built service-worker script name', async () => {
+    const { senderPolicyFor, resolveSenderContext, SERVICE_WORKER_SCRIPT } =
+      await import('../../src/core/bus/sender');
+    const runtime = new FakeExtension().runtime(PAGES.OFFSCREEN);
+    // Like an offscreen document: messaging only, no getManifest.
+    const reduced = {
+      id: runtime.id,
+      sendMessage: (m: unknown) => runtime.sendMessage(m),
+      onMessage: runtime.onMessage,
+    };
+    const policy = senderPolicyFor(reduced);
+    expect(policy.serviceWorkerPath).toBe(`/${SERVICE_WORKER_SCRIPT}`);
+    const swSender = {
+      id: FAKE_EXTENSION_ID,
+      url: `${OWN_ORIGIN}/${SERVICE_WORKER_SCRIPT}`,
+      origin: OWN_ORIGIN,
+    };
+    const panelSender = { id: FAKE_EXTENSION_ID, url: `${OWN_ORIGIN}${PAGES.SIDE_PANEL}` };
+    expect(resolveSenderContext(swSender, policy)).toBe('SERVICE_WORKER');
+    expect(resolveSenderContext(panelSender, policy)).toBe('SIDE_PANEL'); // never SERVICE_WORKER
+  });
+});

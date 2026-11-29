@@ -15,7 +15,8 @@ The repository is a monorepo split across two branches (owner decision; AS-1):
 | `packages/shared/`    | `frontend` | Shared zod schemas, message types, error codes             |
 | `backend/`            | `backend`  | Java 21 + Spring Boot 3.5 + MySQL 8.4 (accounts only - A1) |
 | `docs/`               | both       | Analysis, design, decisions, progress                      |
-| `scripts/`            | both       | Git hooks and tooling scripts                              |
+| `scripts/`            | both       | Git hooks and tooling scripts (`scan-bundle.mjs`, `audit-js.mjs`: frontend only) |
+| `.github/`, `Makefile` | both      | CI workflows (docs/CI.md), task runner (docs/LOCAL_SETUP.md) |
 
 ## Prerequisites
 
@@ -25,7 +26,7 @@ The repository is a monorepo split across two branches (owner decision; AS-1):
 | pnpm     | 12.21.0 (via Corepack, `packageManager` field) | frontend |
 | JDK      | 21                                             | backend  |
 | Maven    | via `backend/mvnw` (no global install needed)  | backend  |
-| Docker   | later steps (MySQL, Testcontainers)            | backend  |
+| Docker   | local MySQL + Mailpit, Testcontainers           | backend  |
 | gitleaks | 8.30.1 (`scripts/install-gitleaks.sh`)         | both     |
 
 ## First-time setup
@@ -54,6 +55,12 @@ cd backend
 ```
 
 ## How to run
+
+CI (GitHub Actions, no deploy): [docs/CI.md](docs/CI.md).
+
+Full fresh-machine guide (Windows/Mac/Linux, Docker services, seed user, common problems):
+[docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.md). Short version: `make help`, `make up`, `make be-run`,
+`make fe-dev`.
 
 - Extension: see [extension/README.md](extension/README.md) - `pnpm --filter @ocl/extension build`, then load `extension/dist` unpacked (dev: `pnpm --filter @ocl/extension dev`).
 - Backend locally: `cd backend && SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run` (needs a local MySQL 8.4 at `localhost:3306/optionchain` - docker-compose comes with the persistence step). Health: `GET /actuator/health`, `/actuator/health/readiness`.

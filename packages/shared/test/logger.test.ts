@@ -133,6 +133,33 @@ describe('redaction', () => {
     expect(redactString('token expired, please log in')).toBe('token expired, please log in');
   });
 
+  it.each([
+    ['JSON', '{"data":{"access_token":"tok-AAA","api_key":"key-BBB","refresh_token":"ref-CCC"}}'],
+    ['single quotes', "{'api_secret': 'sec-DDD'}"],
+    ['prefixed key', 'newPassword=pw-EEE&currentPassword: pw-FFF'],
+    ['client secret', 'client_secret=sec-GGG'],
+    ['Kite request token', '/callback?request_token=rt-HHH&action=login&status=success'],
+    ['Kite enctoken (must never appear, A2)', 'enctoken=enc-III'],
+    ['Basic auth', 'Authorization: Basic dXNlcjpwYXNzd29yZC1KSkpK'],
+    ['OAuth code', '/redirect?code=code-KKK&state=s'],
+    ['suffixed key', 'totp_code=code-KKK, password_confirmation: pw-EEE'],
+  ])('Step 2.7 review: redacts secrets in %s text', (_label, text) => {
+    const out = redactString(text);
+    expect(out).toContain(REDACTED);
+    expect(out).not.toMatch(
+      /tok-AAA|key-BBB|ref-CCC|sec-DDD|pw-EEE|pw-FFF|sec-GGG|rt-HHH|enc-III|dXNlcjpwYXNzd29yZC1KSkpK|code-KKK/,
+    );
+  });
+
+  it('Step 2.7 review: secrets in a JSON response body inside an Error cause are redacted', () => {
+    const error = new Error('Kite token exchange failed', {
+      cause: { body: '{"status":"success","data":{"access_token":"T0K-LLL","api_key":"K-MMM"}}' },
+    });
+    const text = JSON.stringify(redact({ error }));
+    expect(text).not.toMatch(/T0K-LLL|K-MMM/);
+    expect(text).toContain('"status');
+  });
+
   it('handles Errors with cause chains, AppError details, Maps, Sets, typed arrays, cycles', () => {
     const inner = new Error('upstream said Bearer zzz.yyy.xxx');
     const app = new AppError('INTERNAL', { cause: inner, safeDetails: { op: 'x' } });

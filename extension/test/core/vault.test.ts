@@ -173,7 +173,7 @@ describe('wrong passphrase', () => {
 
   it('after the free attempts, waits grow 30 s -> 1 min -> 5 min -> 15 min (cap) and reset on success', async () => {
     const now = { t: 1_764_400_000_000 };
-    const { vault } = setup({ now });
+    const { vault, spy } = setup({ now });
     await vault.createVault(PASS);
     await vault.lock();
     for (let i = 1; i <= 4; i++)
@@ -188,7 +188,9 @@ describe('wrong passphrase', () => {
       expect(error.code).toBe('VAULT_WRONG_PASSPHRASE');
       expect(error.safeDetails['waitUntil']).toBe(now.t + wait * 1000);
       // While waiting, even the correct passphrase is refused without deriving.
+      const derivationsBefore = spy.derivations.length;
       const waiting = await errorOf(vault.unlock(PASS));
+      expect(spy.derivations.length).toBe(derivationsBefore); // Step 2.7: claim now asserted
       expect(waiting.code).toBe('VAULT_WAIT');
       expect(waiting.safeDetails['until']).toBe(now.t + wait * 1000);
       now.t += wait * 1000;
@@ -205,6 +207,49 @@ describe('wrong passphrase', () => {
     await codeOf(vault.unlock('wrong-passphrase-1'));
     await codeOf(make().unlock('wrong-passphrase-2'));
     expect(areas.local.data.get('vault.attempts')).toMatchObject({ failures: 2 });
+  });
+});
+
+describe('concurrency (Step 2.7 review)', () => {
+  it('parallel wrong unlocks cannot skip the wait and lose no failures', async () => {
+    const { vault, areas } = setup();
+    await vault.createVault(PASS);
+    await vault.lock();
+    const codes = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => codeOf(vault.unlock(`wrong-parallel-${String(i)}-xx`))),
+    );
+    // 5 free attempts are used (the 5th sets the wait); the other 3 are refused without deriving.
+    expect(codes.filter((c) => c === 'VAULT_WRONG_PASSPHRASE')).toHaveLength(5);
+    expect(codes.filter((c) => c === 'VAULT_WAIT')).toHaveLength(3);
+    expect(areas.local.data.get('vault.attempts')).toMatchObject({ failures: 5 });
+  });
+
+  it('putSecret racing changePassphrase never leaves a slot sealed with the old key', async () => {
+    const { vault } = setup();
+    await vault.createVault(PASS);
+    await vault.putSecret('kite', KITE);
+    await Promise.all([
+      vault.changePassphrase(PASS, PASS2),
+      vault.putSecret('gemini', GEMINI),
+      vault.putSecret('kite', KITE),
+    ]);
+    expect(await vault.getSecret('kite')).toEqual(KITE);
+    expect(await vault.getSecret('gemini')).toEqual(GEMINI);
+    await vault.lock();
+    await vault.unlock(PASS2);
+    expect(await vault.getSecret('gemini')).toEqual(GEMINI);
+  });
+
+  it('removeSecret needs an unlocked vault', async () => {
+    const { vault, areas } = setup();
+    await vault.createVault(PASS);
+    await vault.putSecret('kite', KITE);
+    await vault.lock();
+    expect(await codeOf(vault.removeSecret('kite'))).toBe('VAULT_LOCKED');
+    expect(areas.local.data.has('vault.kite')).toBe(true);
+    await vault.unlock(PASS);
+    await vault.removeSecret('kite');
+    expect(areas.local.data.has('vault.kite')).toBe(false);
   });
 });
 

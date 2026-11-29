@@ -229,7 +229,8 @@ unlock(passphrase):
   - always on browser restart (storage.session is wiped);
   - manual "Lock now".
   - Timer: `autoLockAt` in storage.session, checked on every vault access and
-    by a `setTimeout` in the long-lived offscreen document (no `alarms`
+    by a `setTimeout` in the long-lived offscreen document - *superseded by ADR-027: chrome.alarms
+    is used (permission added in Step 2.2)* (no `alarms`
     permission needed).
 - **What lock does:** removes `vault.unlocked`. The Kite `access_token` in
   `kite.session` is **not** removed by default, so live data keeps flowing

@@ -69,6 +69,7 @@ export const expect = test.expect;
 
 export interface BuiltManifest {
   key?: string;
+  background: { service_worker: string };
   permissions: string[];
   host_permissions: string[];
   content_scripts?: unknown[];

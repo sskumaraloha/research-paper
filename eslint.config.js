@@ -47,6 +47,20 @@ export default tseslint.config(
           message: 'chrome.storage.sync is forbidden (DATA_DESIGN 4.3).',
         },
       ],
+      // Step 2.7 review: the rule above only matches a bare identifier `storage`, never
+      // `chrome.storage.sync` - these selectors catch the member expression (dot and computed).
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "MemberExpression[object.type='MemberExpression'][object.property.name='storage'][property.name='sync']",
+          message: 'chrome.storage.sync is forbidden (DATA_DESIGN 4.3).',
+        },
+        {
+          selector: "MemberExpression[computed=true][property.value='sync']",
+          message: 'chrome.storage.sync is forbidden (DATA_DESIGN 4.3).',
+        },
+      ],
       '@typescript-eslint/consistent-type-imports': 'error',
     },
   },

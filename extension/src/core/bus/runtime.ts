@@ -18,7 +18,8 @@ export type MessageListener = (
 export interface RuntimeLike {
   readonly id: string;
   sendMessage(message: unknown): Promise<unknown>;
-  getManifest(): { background?: { service_worker?: string } | Record<string, unknown> };
+  /** Missing in offscreen documents (reduced chrome.runtime) - callers must handle that. */
+  getManifest?: () => { background?: { service_worker?: string } | Record<string, unknown> };
   onMessage: {
     addListener(listener: MessageListener): void;
     removeListener(listener: MessageListener): void;

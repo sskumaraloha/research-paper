@@ -26,9 +26,17 @@ export interface SenderPolicy {
   pages: Readonly<Record<string, BusContext>>;
 }
 
+/**
+ * Service-worker script written by the build (CRXJS). Used where chrome.runtime.getManifest()
+ * does not exist (offscreen documents - found in Step 2.7). The e2e manifest test asserts the
+ * built manifest uses exactly this name, so the fallback cannot drift.
+ */
+export const SERVICE_WORKER_SCRIPT = 'service-worker-loader.js';
+
 export function senderPolicyFor(runtime: RuntimeLike): SenderPolicy {
-  const background = runtime.getManifest().background as { service_worker?: unknown } | undefined;
-  const sw = background?.service_worker;
+  const manifest = typeof runtime.getManifest === 'function' ? runtime.getManifest() : undefined;
+  const background = manifest?.background as { service_worker?: unknown } | undefined;
+  const sw = manifest === undefined ? SERVICE_WORKER_SCRIPT : background?.service_worker;
   return {
     extensionId: runtime.id,
     serviceWorkerPath: typeof sw === 'string' ? `/${sw.replace(/^\/+/, '')}` : null,

@@ -19,9 +19,10 @@ const FORBIDDEN = [
   ['loopback IP', /127\.0\.0\.1/],
   ['Vite dev client', /@vite\/client|vite\/dist\/client/],
   ['eval()', /\beval\s*\(/],
-  ['new Function()', /new\s+Function\s*\(/],
-  ['chrome.storage.sync (DATA_DESIGN 4.3)', /storage\.sync\b/],
-  ['Kite order endpoint (A3)', /api\.kite\.trade\/orders|\/orders\/regular/],
+  ['Function() constructor', /\bFunction\s*\(/], // with or without `new` (Step 2.7 review)
+  ['chrome.storage.sync (DATA_DESIGN 4.3)', /storage\.sync\b|\[\s*['"`]sync['"`]\s*\]/],
+  ['Kite order endpoint (A3)', /\/orders\b/], // any /orders path (TEST_STRATEGY 4)
+  ['mock server host', /\bmock-(?:kite|gemini|backend|basket)/],
   ['source map', /sourceMappingURL=/],
 ];
 
@@ -41,8 +42,15 @@ for (const file of files) {
     problems++;
     continue;
   }
-  if (!/\.(js|mjs|html|css|json)$/.test(file)) continue;
-  const text = readFileSync(file, 'utf8');
+  // Every text file is scanned; only known binary assets are skipped (Step 2.7 review).
+  if (/\.(png|jpe?g|gif|ico|webp|woff2?|ttf|otf)$/i.test(file)) continue;
+  // Documented exception (Step 2.7): zod 4's CSP feature probe `try{return Function(""),!0}
+  // catch{return!1}` - it only tests whether eval is allowed and falls back when the MV3 CSP
+  // blocks it. Only this exact minified snippet is removed before the Function() rule runs.
+  const text = readFileSync(file, 'utf8').replace(
+    /try\{return Function\(``\),!0\}catch\{return!1\}/g,
+    '',
+  );
   for (const [label, re] of FORBIDDEN) {
     if (re.test(text)) {
       console.error(`FAIL ${relative(dir, file)}: ${label}`);

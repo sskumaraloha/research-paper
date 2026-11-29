@@ -2,6 +2,7 @@
 // travels side panel -> service worker -> offscreen -> worker -> back with zero
 // console errors in any context.
 import { builtManifest, expect, EXPECTED_ID, test } from './fixtures';
+import { SERVICE_WORKER_SCRIPT } from '../src/core/bus/sender';
 import { HiddenContextWatcher } from './hidden-contexts';
 
 test('extension loads with the stable dev id and the expected manifest', ({ extensionId }) => {
@@ -15,6 +16,8 @@ test('extension loads with the stable dev id and the expected manifest', ({ exte
     'storage',
   ]);
   expect(manifest.host_permissions).toEqual(['https://api.kite.trade/*']);
+  // core/bus/sender.ts falls back to this name in offscreen documents (no getManifest there).
+  expect(manifest.background.service_worker).toBe(SERVICE_WORKER_SCRIPT);
   expect(manifest.content_scripts).toBeUndefined(); // ADR-008 default
   expect(manifest.content_security_policy.extension_pages).not.toMatch(
     /localhost|unsafe-inline|unsafe-eval/,
@@ -96,4 +99,34 @@ test('control: service-worker console errors are captured by the fixture', async
     console.error('OCL_SW_CONTROL');
   });
   await expect.poll(() => problems.map((p) => p.text)).toContain('OCL_SW_CONTROL');
+});
+
+// Note (Step 2.7): Playwright opens pages as tabs, so this cannot reproduce the real side panel
+// (which has no tab - the case the old check missed). That case is proven by the unit test
+// "sender policy without getManifest" in test/core/bus.test.ts. This test guards the page path.
+test('the offscreen document does not answer a page sending the offscreen-only message', async ({
+  context,
+  extensionId,
+}) => {
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/src/sidepanel/index.html`);
+  // The normal ping creates the offscreen document and proves it answers the service worker.
+  await expect(page.getByTestId('ping-status')).toHaveText('ok', { timeout: 15_000 });
+  // The side panel now sends the offscreen-only message directly: no context may answer it.
+  const reply: unknown = await page.evaluate(async (): Promise<unknown> => {
+    try {
+      return await chrome.runtime.sendMessage({
+        v: 1,
+        type: 'ping.offscreen',
+        target: 'offscreen',
+        id: crypto.randomUUID(),
+        hops: [],
+      });
+    } catch (error) {
+      return `rejected: ${String(error)}`;
+    }
+  });
+  expect(reply === undefined || (typeof reply === 'string' && reply.startsWith('rejected'))).toBe(
+    true,
+  );
 });

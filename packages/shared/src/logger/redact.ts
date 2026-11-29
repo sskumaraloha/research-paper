@@ -36,20 +36,21 @@ export function isSensitiveKey(key: string): boolean {
 const VALUE_PATTERNS: readonly [RegExp, string][] = [
   // Authorization: Bearer <jwt or opaque token>
   [/\bBearer\s+[^\s"',;]+/gi, `Bearer ${REDACTED}`],
+  // Authorization: Basic <base64 user:password>
+  [/\bBasic\s+[A-Za-z0-9+/=]{8,}/gi, `Basic ${REDACTED}`],
   // Kite header format: "token api_key:access_token"
   [/\btoken\s+[^\s:"',;]+:[^\s"',;]+/gi, `token ${REDACTED}`],
   // JSON Web Tokens
   [/\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*/g, REDACTED],
-  // Credentials in query strings / form bodies
+  // key=value, key: value, "key":"value", 'key': 'value' - the key may carry any prefix
+  // (newPassword, client_secret, request_token, x-api-key, enctoken, ...). Covers query strings
+  // and JSON text. Step 2.7 review: JSON quotes and prefixed names were missed before.
   [
-    /([?&](?:api[_-]?key|key|access[_-]?token|request[_-]?token|refresh[_-]?token|token|secret|api[_-]?secret|password|passphrase|checksum)=)[^&\s#"']+/gi,
+    /\b([A-Za-z0-9_-]*(?:password|passphrase|secret|api[_-]?key|token|checksum|totp|recovery[_-]?code)[A-Za-z0-9_-]*["']?\s*[:=]\s*["']?)[^\s,;"'&}]+/gi,
     `$1${REDACTED}`,
   ],
-  // "password=..." / "secret: ..." written in free text
-  [
-    /\b((?:password|passphrase|secret|api[_-]?secret|api[_-]?key|access[_-]?token)\s*[:=]\s*)[^\s,;"'&]+/gi,
-    `$1${REDACTED}`,
-  ],
+  // Query parameters whose name has no key word (Gemini ?key=, OAuth ?code=)
+  [/([?&](?:key|code)=)[^&\s#"']+/gi, `$1${REDACTED}`],
   // Google API keys (Gemini)
   [/\bAIza[0-9A-Za-z_-]{30,}/g, REDACTED],
 ];

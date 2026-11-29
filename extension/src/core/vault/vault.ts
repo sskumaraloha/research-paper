@@ -83,6 +83,17 @@ export function createVaultService(deps: VaultDeps): Vault {
   const clock = deps.clock ?? Date.now;
   const cryptoImpl = deps.crypto ?? globalThis.crypto;
   const idleMs = config.autoLock.idleMinutes * 60_000;
+
+  // Step 2.7 review: every public operation runs one at a time (a promise-chain mutex). Without
+  // it, parallel unlocks could all pass the wait check, and a putSecret between "new meta written"
+  // and "new session key stored" in changePassphrase would seal a slot with the old key.
+  // The vault lives in the single service worker, so an in-memory queue is enough.
+  let queue: Promise<unknown> = Promise.resolve();
+  const serial = <T>(operation: () => Promise<T>): Promise<T> => {
+    const run = queue.then(operation, operation);
+    queue = run.catch(() => undefined);
+    return run;
+  };
   const maxMs = config.autoLock.maxHours * 3_600_000;
 
   const requireMeta = async (): Promise<VaultMeta> => {
@@ -249,100 +260,113 @@ export function createVaultService(deps: VaultDeps): Vault {
   };
 
   return {
-    async status() {
-      const meta = await storage.get(VAULT_KEYS.meta);
-      const status: VaultStatus = { exists: meta !== undefined, unlocked: false };
-      const session = await storage.get(VAULT_KEYS.unlocked);
-      if (meta !== undefined && session !== undefined && !lockDue(session, clock())) {
-        status.unlocked = true;
-        status.autoLockAt = Math.min(session.autoLockAt, session.unlockedAt + maxMs);
-      }
-      const attempts = await storage.get(VAULT_KEYS.attempts);
-      if (attempts !== undefined && attempts.waitUntil > clock()) {
-        status.waitUntil = attempts.waitUntil;
-      }
-      return status;
-    },
+    status: () =>
+      serial(async () => {
+        const meta = await storage.get(VAULT_KEYS.meta);
+        const status: VaultStatus = { exists: meta !== undefined, unlocked: false };
+        const session = await storage.get(VAULT_KEYS.unlocked);
+        if (meta !== undefined && session !== undefined && !lockDue(session, clock())) {
+          status.unlocked = true;
+          status.autoLockAt = Math.min(session.autoLockAt, session.unlockedAt + maxMs);
+        }
+        const attempts = await storage.get(VAULT_KEYS.attempts);
+        if (attempts !== undefined && attempts.waitUntil > clock()) {
+          status.waitUntil = attempts.waitUntil;
+        }
+        return status;
+      }),
 
-    async createVault(passphrase) {
-      if ((await storage.get(VAULT_KEYS.meta)) !== undefined) throw new AppError('VAULT_EXISTS');
-      checkPolicy(passphrase);
-      const kdf = newKdf();
-      const key = await derive(passphrase, kdf);
-      const check = await seal(cryptoImpl, key, CHECK_PLAINTEXT, aadFor('check'));
-      await storage.set(VAULT_KEYS.meta, { v: 1, kdf, check, createdAt: clock() });
-      await startSession(key);
-      logger.info('vault: created', { iterations: kdf.iterations });
-    },
+    createVault: (passphrase) =>
+      serial(async () => {
+        if ((await storage.get(VAULT_KEYS.meta)) !== undefined) throw new AppError('VAULT_EXISTS');
+        checkPolicy(passphrase);
+        const kdf = newKdf();
+        const key = await derive(passphrase, kdf);
+        const check = await seal(cryptoImpl, key, CHECK_PLAINTEXT, aadFor('check'));
+        await storage.set(VAULT_KEYS.meta, { v: 1, kdf, check, createdAt: clock() });
+        await startSession(key);
+        logger.info('vault: created', { iterations: kdf.iterations });
+      }),
 
-    async unlock(passphrase) {
-      const meta = await requireMeta();
-      let key = await verifyPassphrase(passphrase, meta);
-      if (meta.kdf.iterations < config.iterations) {
-        // KITE 2.2 upgrade path: re-encrypt with the higher count, new salt and IVs.
-        key = await rekey(key, meta, passphrase);
-        logger.info('vault: iterations upgraded', {
-          from: meta.kdf.iterations,
-          to: config.iterations,
-        });
-      }
-      await startSession(key);
-      logger.info('vault: unlocked');
-    },
+    unlock: (passphrase) =>
+      serial(async () => {
+        const meta = await requireMeta();
+        let key = await verifyPassphrase(passphrase, meta);
+        if (meta.kdf.iterations < config.iterations) {
+          // KITE 2.2 upgrade path: re-encrypt with the higher count, new salt and IVs.
+          key = await rekey(key, meta, passphrase);
+          logger.info('vault: iterations upgraded', {
+            from: meta.kdf.iterations,
+            to: config.iterations,
+          });
+        }
+        await startSession(key);
+        logger.info('vault: unlocked');
+      }),
 
-    async lock() {
-      await storage.remove(VAULT_KEYS.unlocked);
-      logger.info('vault: locked');
-    },
+    lock: () =>
+      serial(async () => {
+        await storage.remove(VAULT_KEYS.unlocked);
+        logger.info('vault: locked');
+      }),
 
-    async autoLock() {
-      const session = await storage.get(VAULT_KEYS.unlocked);
-      if (session === undefined || !lockDue(session, clock())) return false;
-      await storage.remove(VAULT_KEYS.unlocked);
-      logger.info('vault: auto-locked');
-      return true;
-    },
+    autoLock: () =>
+      serial(async () => {
+        const session = await storage.get(VAULT_KEYS.unlocked);
+        if (session === undefined || !lockDue(session, clock())) return false;
+        await storage.remove(VAULT_KEYS.unlocked);
+        logger.info('vault: auto-locked');
+        return true;
+      }),
 
-    async changePassphrase(current, next) {
-      const meta = await requireMeta();
-      checkPolicy(next);
-      const oldKey = await verifyPassphrase(current, meta);
-      const newKey = await rekey(oldKey, meta, next);
-      await startSession(newKey);
-      logger.info('vault: passphrase changed');
-    },
+    changePassphrase: (current, next) =>
+      serial(async () => {
+        const meta = await requireMeta();
+        checkPolicy(next);
+        const oldKey = await verifyPassphrase(current, meta);
+        const newKey = await rekey(oldKey, meta, next);
+        await startSession(newKey);
+        logger.info('vault: passphrase changed');
+      }),
 
-    async wipe() {
-      await storage.remove(
-        VAULT_KEYS.meta,
-        VAULT_KEYS.attempts,
-        VAULT_KEYS.unlocked,
-        ...VAULT_SLOTS.map((slot) => VAULT_KEYS.slots[slot]),
-      );
-      logger.warn('vault: wiped');
-    },
+    wipe: () =>
+      serial(async () => {
+        await storage.remove(
+          VAULT_KEYS.meta,
+          VAULT_KEYS.attempts,
+          VAULT_KEYS.unlocked,
+          ...VAULT_SLOTS.map((slot) => VAULT_KEYS.slots[slot]),
+        );
+        logger.warn('vault: wiped');
+      }),
 
-    async putSecret(slot, value) {
-      const parsed = SLOT_SCHEMAS[slot].safeParse(value);
-      if (!parsed.success) {
-        throw new AppError('INVALID_MESSAGE', { safeDetails: { slot, reason: 'schema' } });
-      }
-      const meta = await requireMeta();
-      const key = await sessionKey();
-      const blob = await sealSlot(key, meta.kdf, slot, parsed.data as SlotValue<typeof slot>);
-      await storage.set(VAULT_KEYS.slots[slot], blob);
-    },
+    putSecret: (slot, value) =>
+      serial(async () => {
+        const parsed = SLOT_SCHEMAS[slot].safeParse(value);
+        if (!parsed.success) {
+          throw new AppError('INVALID_MESSAGE', { safeDetails: { slot, reason: 'schema' } });
+        }
+        const meta = await requireMeta();
+        const key = await sessionKey();
+        const blob = await sealSlot(key, meta.kdf, slot, parsed.data as SlotValue<typeof slot>);
+        await storage.set(VAULT_KEYS.slots[slot], blob);
+      }),
 
-    async getSecret(slot) {
-      const meta = await requireMeta();
-      const key = await sessionKey();
-      const blob = await storage.get(VAULT_KEYS.slots[slot]);
-      if (blob === undefined) return null;
-      return openSlot(key, meta, slot, blob);
-    },
+    getSecret: (slot) =>
+      serial(async () => {
+        const meta = await requireMeta();
+        const key = await sessionKey();
+        const blob = await storage.get(VAULT_KEYS.slots[slot]);
+        if (blob === undefined) return null;
+        return openSlot(key, meta, slot, blob);
+      }),
 
-    async removeSecret(slot) {
-      await storage.remove(VAULT_KEYS.slots[slot]);
-    },
+    removeSecret: (slot) =>
+      serial(async () => {
+        // Step 2.7 review: deleting a key needs an unlocked vault, like reading or writing one.
+        await requireMeta();
+        await sessionKey();
+        await storage.remove(VAULT_KEYS.slots[slot]);
+      }),
   };
 }

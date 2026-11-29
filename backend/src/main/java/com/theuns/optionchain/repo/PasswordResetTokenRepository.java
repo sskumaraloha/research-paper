@@ -19,6 +19,10 @@ public interface PasswordResetTokenRepository extends JpaRepository<PasswordRese
   @Query("select t from PasswordResetToken t where t.tokenHash = :tokenHash")
   Optional<PasswordResetToken> findByTokenHashForUpdate(@Param("tokenHash") String tokenHash);
 
+  /** Export: the user's reset requests (hashes are never exported). */
+  @Query("select t from PasswordResetToken t where t.user.id = :userId order by t.createdAt, t.id")
+  java.util.List<PasswordResetToken> findAllForUser(@Param("userId") Long userId);
+
   /** A new reset request invalidates older unused ones (ix_prt_user_used). */
   @Modifying(flushAutomatically = true, clearAutomatically = true)
   @Query(

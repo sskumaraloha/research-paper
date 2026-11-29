@@ -20,6 +20,8 @@ class ClientIpResolverTest {
         d.accessToken(),
         d.refreshToken(),
         d.lockout(),
+        d.deletion(),
+        d.recentAuthWindow(),
         proxies);
   }
 
@@ -51,5 +53,18 @@ class ClientIpResolverTest {
     assertThat(ClientIpResolver.toBytes("203.0.113.7")).containsExactly(203, 0, 113, 7);
     assertThat(ClientIpResolver.toBytes("::1")).hasSize(16);
     assertThat(ClientIpResolver.toBytes("example.test")).isNull(); // never a DNS lookup
+  }
+
+  @org.junit.jupiter.api.Test
+  void masksAndPrintsStoredAddresses() {
+    byte[] v4 = ClientIpResolver.toBytes("203.0.113.25");
+    byte[] v6 = ClientIpResolver.toBytes("2001:db8:85a3::8a2e:370:7334");
+    org.assertj.core.api.Assertions.assertThat(ClientIpResolver.mask(v4)).isEqualTo("203.0.113.x");
+    org.assertj.core.api.Assertions.assertThat(ClientIpResolver.mask(v6))
+        .isEqualTo("2001:db8:85a3::x");
+    org.assertj.core.api.Assertions.assertThat(ClientIpResolver.toText(v4))
+        .isEqualTo("203.0.113.25");
+    org.assertj.core.api.Assertions.assertThat(ClientIpResolver.mask(null)).isNull();
+    org.assertj.core.api.Assertions.assertThat(ClientIpResolver.toText(new byte[3])).isNull();
   }
 }

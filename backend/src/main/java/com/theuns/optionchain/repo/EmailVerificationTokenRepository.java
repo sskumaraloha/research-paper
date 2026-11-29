@@ -34,6 +34,11 @@ public interface EmailVerificationTokenRepository
       @Param("purpose") EmailTokenPurpose purpose,
       @Param("now") Instant now);
 
+  /** Export: the user's email tokens (purpose, new address, times - never the hash). */
+  @Query(
+      "select t from EmailVerificationToken t where t.user.id = :userId order by t.createdAt, t.id")
+  java.util.List<EmailVerificationToken> findAllForUser(@Param("userId") Long userId);
+
   /** Purge job (ix_evt_expires). */
   @Modifying(flushAutomatically = true, clearAutomatically = true)
   @Query("delete from EmailVerificationToken t where t.expiresAt < :cutoff")

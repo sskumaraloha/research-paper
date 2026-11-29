@@ -67,6 +67,29 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
           + " and t.rotatedAt is null and t.expiresAt > :now order by t.createdAt desc, t.id desc")
   List<RefreshToken> findActiveForUser(@Param("userId") Long userId, @Param("now") Instant now);
 
+  /** Session start = the family's first token (login time; also the JWT auth_time on refresh). */
+  @Query("select min(t.createdAt) from RefreshToken t where t.familyId = :familyId")
+  Instant familyStartedAt(@Param("familyId") java.util.UUID familyId);
+
+  /** One row per active session with its start time (session list). */
+  @Query(
+      "select t.familyId, min(t.createdAt) from RefreshToken t where t.user.id = :userId"
+          + " group by t.familyId")
+  List<Object[]> familyStartsForUser(@Param("userId") Long userId);
+
+  /** Export: every token row of the user (hashes are never exported). */
+  @Query("select t from RefreshToken t where t.user.id = :userId order by t.createdAt, t.id")
+  List<RefreshToken> findAllForUser(@Param("userId") Long userId);
+
+  /** The current (newest, not rotated) token of one family of one user - lock for revoke. */
+  @Query(
+      "select t from RefreshToken t where t.user.id = :userId and t.familyId = :familyId"
+          + " and t.revokedAt is null and t.rotatedAt is null and t.expiresAt > :now")
+  Optional<RefreshToken> findActiveFamilyOfUser(
+      @Param("userId") Long userId,
+      @Param("familyId") java.util.UUID familyId,
+      @Param("now") Instant now);
+
   /** Owner check for "revoke this session" (404 for other users' families). */
   @Query(
       "select case when count(t) > 0 then true else false end from RefreshToken t"

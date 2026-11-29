@@ -2,6 +2,7 @@ package com.theuns.optionchain.web.controller.auth;
 
 import com.theuns.optionchain.common.web.ClientIpResolver;
 import com.theuns.optionchain.security.ratelimit.RateLimitExceededException;
+import com.theuns.optionchain.service.account.DeletionService;
 import com.theuns.optionchain.service.auth.AuthResults;
 import com.theuns.optionchain.service.auth.AuthResults.EmailNotVerified;
 import com.theuns.optionchain.service.auth.AuthResults.InvalidCredentials;
@@ -56,6 +57,7 @@ public class AuthController {
   private final LoginService login;
   private final SessionService sessions;
   private final PasswordResetService passwordReset;
+  private final DeletionService deletions;
   private final ClientIpResolver clientIp;
 
   public AuthController(
@@ -64,12 +66,14 @@ public class AuthController {
       LoginService login,
       SessionService sessions,
       PasswordResetService passwordReset,
+      DeletionService deletions,
       ClientIpResolver clientIp) {
     this.registration = registration;
     this.verification = verification;
     this.login = login;
     this.sessions = sessions;
     this.passwordReset = passwordReset;
+    this.deletions = deletions;
     this.clientIp = clientIp;
   }
 
@@ -93,6 +97,10 @@ public class AuthController {
           throw new ApiException(
               ProblemType.EMAIL_NOT_VERIFIED,
               "Confirm your email address first. You can request a new link.");
+      case AuthResults.DeletionPending d ->
+          throw new ApiException(
+              ProblemType.ACCOUNT_DELETION_PENDING,
+              "This account is scheduled for deletion. You can cancel the deletion.");
       case Locked l -> throw new RateLimitExceededException(l.retryAfter());
     };
   }
@@ -193,6 +201,39 @@ public class AuthController {
         clientIp.resolve(request),
         request.getHeader(HttpHeaders.USER_AGENT));
     return ResponseEntity.noContent().build();
+  }
+
+  /**
+   * U-27: current password again -> new access token for the same session with auth_time = now
+   * (needed for the export). Wrong password = 401 invalid-credentials.
+   */
+  @PostMapping(path = "/reauth", consumes = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("isAuthenticated()")
+  public AuthDtos.AccessTokenResponse reauth(
+      @Valid @RequestBody AuthDtos.ReauthRequest body, @AuthenticationPrincipal Jwt jwt) {
+    String sid = jwt.getClaimAsString("sid");
+    return sessions
+        .reauthenticate(
+            UUID.fromString(jwt.getSubject()),
+            sid == null ? null : UUID.fromString(sid),
+            body.currentPassword())
+        .map(t -> new AuthDtos.AccessTokenResponse(t.value(), t.expiresAt(), "Bearer"))
+        .orElseThrow(
+            () ->
+                new ApiException(
+                    ProblemType.INVALID_CREDENTIALS, "Current password is incorrect."));
+  }
+
+  /** GRACE_PERIOD: cancel a pending deletion with email + password (cannot sign in meanwhile). */
+  @PostMapping(path = "/cancel-deletion", consumes = MediaType.APPLICATION_JSON_VALUE)
+  public StatusResponse cancelDeletion(
+      @Valid @RequestBody AuthDtos.CancelDeletionRequest body, HttpServletRequest request) {
+    deletions.cancelDeletion(
+        body.email(),
+        body.password(),
+        clientIp.resolve(request),
+        request.getHeader(HttpHeaders.USER_AGENT));
+    return StatusResponse.DELETION_CANCELLED;
   }
 
   private static ResponseEntity<StatusResponse> accepted() {

@@ -72,6 +72,7 @@ class AuthControllerTest {
   @MockitoBean com.theuns.optionchain.service.auth.SessionService sessions;
   @MockitoBean org.springframework.security.oauth2.jwt.JwtDecoder jwtDecoder;
   @MockitoBean com.theuns.optionchain.service.auth.PasswordResetService passwordReset;
+  @MockitoBean com.theuns.optionchain.service.account.DeletionService deletions;
 
   @Test
   void registerIsPublicAndAnswers202CheckEmail() throws Exception {
@@ -332,5 +333,39 @@ class AuthControllerTest {
         .andExpect(content().string(containsString("Set new password")));
     mvc.perform(get("/app/confirm-email.html"))
         .andExpect(content().string(containsString("Confirm my new email address")));
+  }
+
+  @Test
+  void loginOfAnAccountPendingDeletionIs403WithTheCancelHint() throws Exception {
+    org.mockito.Mockito.when(login.login(any()))
+        .thenReturn(new com.theuns.optionchain.service.auth.AuthResults.DeletionPending());
+    mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(LOGIN))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.type").value(TYPE + "account-deletion-pending"));
+  }
+
+  @Test
+  void cancelDeletionIsPublicAndReauthNeedsAJwt() throws Exception {
+    mvc.perform(
+            post("/api/v1/auth/cancel-deletion")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(LOGIN))
+        .andExpect(status().isOk())
+        .andExpect(content().json("{\"status\":\"DELETION_CANCELLED\"}", true));
+    verify(deletions).cancelDeletion(eq("a@example.test"), eq("pw"), anyString(), any());
+    doThrow(new ApiException(ProblemType.DELETION_NOT_PENDING, "No deletion is pending."))
+        .when(deletions)
+        .cancelDeletion(anyString(), anyString(), anyString(), any());
+    mvc.perform(
+            post("/api/v1/auth/cancel-deletion")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(LOGIN))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.type").value(TYPE + "deletion-not-pending"));
+    mvc.perform(
+            post("/api/v1/auth/reauth")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"pw\"}"))
+        .andExpect(status().isUnauthorized());
   }
 }

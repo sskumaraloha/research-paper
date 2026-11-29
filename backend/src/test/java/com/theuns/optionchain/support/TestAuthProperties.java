@@ -31,7 +31,11 @@ public final class TestAuthProperties {
             new AuthProperties.Limit(20, Duration.ofHours(1)),
             new AuthProperties.Limit(10, Duration.ofHours(1)),
             new AuthProperties.Limit(5, Duration.ofHours(1)),
-            new AuthProperties.Limit(20, Duration.ofHours(1))),
+            new AuthProperties.Limit(20, Duration.ofHours(1)),
+            new AuthProperties.Limit(1, Duration.ofHours(1)),
+            new AuthProperties.Limit(10, Duration.ofHours(1)),
+            new AuthProperties.Limit(5, Duration.ofHours(1)),
+            new AuthProperties.Limit(120, Duration.ofMinutes(1))),
         accessToken(Duration.ofMinutes(15), Duration.ofSeconds(30)),
         new AuthProperties.RefreshToken(Duration.ofDays(7), Duration.ofDays(30), 20),
         new AuthProperties.Lockout(
@@ -42,6 +46,13 @@ public final class TestAuthProperties {
                 Duration.ofMinutes(15),
                 Duration.ofHours(1)),
             Duration.ofHours(24)),
+        new AuthProperties.Deletion(
+            com.theuns.optionchain.domain.DeletionMode.GRACE_PERIOD,
+            Duration.ofDays(7),
+            false,
+            Duration.ofMinutes(5),
+            50),
+        Duration.ofMinutes(5),
         List.of());
   }
 

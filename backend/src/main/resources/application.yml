@@ -101,6 +101,10 @@ app:
       change-password-per-user: { capacity: 10, period: PT1H }
       change-email-per-user: { capacity: 5, period: PT1H }
       confirm-email-per-ip: { capacity: 20, period: PT1H }
+      export-per-user: { capacity: 1, period: PT1H }
+      reauth-per-user: { capacity: 10, period: PT1H }
+      delete-per-user: { capacity: 5, period: PT1H }
+      sessions-per-user: { capacity: 120, period: PT1M } # session list/revoke + security events
     access-token:
       ttl: PT15M
       audience: optionchain-extension
@@ -111,4 +115,11 @@ app:
       version-cache-ttl: PT30S
     refresh-token: { idle-timeout: P7D, absolute-lifetime: P30D, family-limit: 20 }
     lockout: { free-attempts: 5, steps: [PT1M, PT5M, PT15M, PT1H], window: PT24H }
+    deletion: # D4/U-8 resolved 2026-11-29: GRACE_PERIOD, 7 days
+      mode: ${ACCOUNT_DELETION_MODE:GRACE_PERIOD}
+      grace-period: P7D
+      job-enabled: true # single-instance assumption + FOR UPDATE SKIP LOCKED (ADR-037)
+      job-delay: PT5M
+      job-batch-size: 50
+    recent-auth-window: PT5M # export needs a password sign-in (login or /auth/reauth) this recent
     trusted-proxies: ${TRUSTED_PROXIES:}

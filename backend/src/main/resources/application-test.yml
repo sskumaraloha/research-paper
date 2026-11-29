@@ -32,3 +32,9 @@ app:
       change-password-per-user: { capacity: 1000, period: PT1H }
       change-email-per-user: { capacity: 1000, period: PT1H }
       confirm-email-per-ip: { capacity: 1000, period: PT1H }
+      export-per-user: { capacity: 1000, period: PT1H }
+      reauth-per-user: { capacity: 1000, period: PT1H }
+      delete-per-user: { capacity: 1000, period: PT1H }
+      sessions-per-user: { capacity: 1000, period: PT1M }
+    deletion:
+      job-enabled: false # ITs run the job method directly

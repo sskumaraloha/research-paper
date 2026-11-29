@@ -58,4 +58,13 @@ public final class MailEvents {
 
   /** To the OLD address after the change was confirmed. */
   public record EmailChangedNotice(String to) {}
+
+  /** Step 3.5: deletion scheduled (GRACE_PERIOD) - date + how to cancel. */
+  public record DeletionScheduledNotice(String to, java.time.Instant effectiveAt) {}
+
+  /** Deletion cancelled within the grace period. */
+  public record DeletionCancelledNotice(String to) {}
+
+  /** Account deleted (address captured before the row was removed). */
+  public record AccountDeletedNotice(String to) {}
 }

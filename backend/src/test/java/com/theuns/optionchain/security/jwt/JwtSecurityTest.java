@@ -72,6 +72,8 @@ class JwtSecurityTest {
             Duration.ZERO),
         d.refreshToken(),
         d.lockout(),
+        d.deletion(),
+        d.recentAuthWindow(),
         d.trustedProxies());
   }
 

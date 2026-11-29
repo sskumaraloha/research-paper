@@ -128,4 +128,16 @@ class LoginServiceTest {
     service.login(cmd("a@example.test", "wrong")); // counter was reset: this is failure 1, no lock
     assertThat(lockout.currentWait("a@example.test")).isEmpty();
   }
+
+  @Test
+  void pendingDeletionIsReportedOnlyAfterTheRightPasswordAndStartsNoSession() {
+    user.markDeletionPending(NOW);
+    when(encoder.matches("right", "$real")).thenReturn(true);
+    when(encoder.matches("wrong", "$real")).thenReturn(false);
+    assertThat(service.login(cmd("a@example.test", "wrong")))
+        .isInstanceOf(InvalidCredentials.class);
+    assertThat(service.login(cmd("a@example.test", "right")))
+        .isInstanceOf(AuthResults.DeletionPending.class);
+    verify(sessions, never()).startSession(any(), any(), any(), any(), any());
+  }
 }

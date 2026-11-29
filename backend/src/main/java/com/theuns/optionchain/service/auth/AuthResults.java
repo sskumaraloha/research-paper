@@ -31,13 +31,16 @@ public final class AuthResults {
   }
 
   public sealed interface LoginResult
-      permits LoginSuccess, InvalidCredentials, EmailNotVerified, Locked {}
+      permits LoginSuccess, InvalidCredentials, EmailNotVerified, DeletionPending, Locked {}
 
   public record LoginSuccess(Tokens tokens) implements LoginResult {}
 
   public record InvalidCredentials() implements LoginResult {}
 
   public record EmailNotVerified() implements LoginResult {}
+
+  /** GRACE_PERIOD deletion pending: 403 account-deletion-pending, cancel path offered. */
+  public record DeletionPending() implements LoginResult {}
 
   public record Locked(Duration retryAfter) implements LoginResult {}
 

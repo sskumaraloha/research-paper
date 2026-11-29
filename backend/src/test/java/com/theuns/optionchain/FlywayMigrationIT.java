@@ -27,7 +27,7 @@ class FlywayMigrationIT {
   @Test
   void allMigrationsWereAppliedOnMySql() {
     MigrationInfo[] applied = flyway.info().applied();
-    assertThat(applied).hasSize(7); // V1 baseline, V2 users (2.5), V3-V7 auth schema (3.1)
+    assertThat(applied).hasSize(8); // V1 baseline, V2 users (2.5), V3-V7 auth (3.1), V8 (3.5)
     assertThat(applied[0].getVersion().getVersion()).isEqualTo("1");
     assertThat(applied[0].getDescription()).isEqualTo("baseline");
     assertThat(applied[0].getState()).isEqualTo(MigrationState.SUCCESS);
@@ -37,10 +37,11 @@ class FlywayMigrationIT {
     List<Map<String, Object>> history =
         jdbc.queryForList(
             "SELECT version, script, success FROM flyway_schema_history ORDER BY installed_rank");
-    assertThat(history).hasSize(7);
+    assertThat(history).hasSize(8);
     assertThat(history.get(0)).containsEntry("script", "V1__baseline.sql");
     assertThat(history.get(1)).containsEntry("script", "V2__create_users.sql");
     assertThat(history.get(6)).containsEntry("script", "V7__create_security_events.sql");
+    assertThat(history.get(7)).containsEntry("script", "V8__create_deletion_requests.sql");
     assertThat(String.valueOf(history.get(0).get("success"))).isIn("1", "true");
   }
 

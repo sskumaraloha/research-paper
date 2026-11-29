@@ -23,6 +23,13 @@ public interface UserRepository extends JpaRepository<User, Long> {
   boolean existsByEmailNormalized(@Param("emailNormalized") String emailNormalized);
 
   /** JWT {@code sub} -> user. */
+  /** Account deletion: the DB cascades to every child table (DATA_DESIGN 5.1). */
+  @org.springframework.data.jpa.repository.Modifying(
+      flushAutomatically = true,
+      clearAutomatically = true)
+  @Query("delete from User u where u.id = :id")
+  int deleteByIdNow(@Param("id") Long id);
+
   @Query("select u from User u where u.publicId = :publicId")
   Optional<User> findByPublicId(@Param("publicId") UUID publicId);
 }

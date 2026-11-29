@@ -14,6 +14,10 @@ public interface SecurityEventRepository extends Repository<SecurityEvent, Long>
 
   SecurityEvent save(SecurityEvent event);
 
+  /** Export: every event of the user, oldest first (ix_se_user_created). */
+  @Query("select e from SecurityEvent e where e.user.id = :userId order by e.createdAt, e.id")
+  List<SecurityEvent> findAllForUser(@Param("userId") Long userId);
+
   /** First page, newest first (ix_se_user_created). */
   @Query(
       "select e from SecurityEvent e where e.user.id = :userId"

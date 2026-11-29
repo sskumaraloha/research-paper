@@ -10,6 +10,7 @@ import com.theuns.optionchain.email.MailEvents;
 import com.theuns.optionchain.repo.SecurityEventRepository;
 import com.theuns.optionchain.repo.UserRepository;
 import com.theuns.optionchain.security.ratelimit.RateLimiter;
+import com.theuns.optionchain.service.auth.AuthResults.DeletionPending;
 import com.theuns.optionchain.service.auth.AuthResults.EmailNotVerified;
 import com.theuns.optionchain.service.auth.AuthResults.InvalidCredentials;
 import com.theuns.optionchain.service.auth.AuthResults.Locked;
@@ -75,21 +76,31 @@ public class LoginService {
     }
   }
 
-  @Transactional
-  public LoginResult login(LoginCommand cmd) {
-    rateLimiter.consume("login-ip:" + cmd.clientIp(), auth.rateLimits().loginPerIp());
-    String emailKey = EmailNormalizer.normalize(cmd.email());
+  /** Password check shared by login and cancel-deletion (same limits, lockout and events). */
+  public sealed interface Credentials {}
+
+  public record Authenticated(User user) implements Credentials {}
+
+  public record Refused(LoginResult result) implements Credentials {}
+
+  /**
+   * IP limit, lockout, exactly one Argon2 check (dummy hash for unknown emails), LOGIN_FAILED /
+   * lockout events. Joins the caller's transaction.
+   */
+  public Credentials authenticate(
+      String email, String password, String clientIp, String userAgent) {
+    rateLimiter.consume("login-ip:" + clientIp, auth.rateLimits().loginPerIp());
+    String emailKey = EmailNormalizer.normalize(email);
     Optional<Duration> wait = lockout.currentWait(emailKey);
     if (wait.isPresent()) {
-      return new Locked(wait.get()); // same answer whether or not the account exists
+      return new Refused(new Locked(wait.get())); // same answer whether or not the account exists
     }
     Instant now = clock.instant();
     Optional<User> found = users.findByEmailNormalized(emailKey);
     String hash = found.map(User::getPasswordHash).orElse(null);
-    boolean matches = passwordEncoder.matches(cmd.password(), hash != null ? hash : dummyHash);
-    byte[] ip = ClientIpResolver.toBytes(cmd.clientIp());
-    String ua = RegistrationService.truncate(cmd.userAgent());
-
+    boolean matches = passwordEncoder.matches(password, hash != null ? hash : dummyHash);
+    byte[] ip = ClientIpResolver.toBytes(clientIp);
+    String ua = RegistrationService.truncate(userAgent);
     if (hash == null || !matches) {
       LockoutService.Failure failure = lockout.recordFailure(emailKey);
       found.ifPresent(
@@ -102,12 +113,30 @@ public class LoginService {
               publisher.publishEvent(new MailEvents.AccountLockedNotice(user.getEmail()));
             }
           });
-      return new InvalidCredentials();
+      return new Refused(new InvalidCredentials());
     }
-    User user = found.get();
     lockout.reset(emailKey); // the password was right
+    return new Authenticated(found.get());
+  }
+
+  @Transactional
+  public LoginResult login(LoginCommand cmd) {
+    Credentials credentials =
+        authenticate(cmd.email(), cmd.password(), cmd.clientIp(), cmd.userAgent());
+    if (credentials instanceof Refused refused) {
+      return refused.result();
+    }
+    User user = ((Authenticated) credentials).user();
+    Instant now = clock.instant();
+    byte[] ip = ClientIpResolver.toBytes(cmd.clientIp());
+    String ua = RegistrationService.truncate(cmd.userAgent());
+    String hash = user.getPasswordHash();
+    // Safe: only someone who knows the password learns these states.
     if (user.getStatus() == UserStatus.PENDING_VERIFICATION) {
-      return new EmailNotVerified(); // safe: only someone who knows the password learns this
+      return new EmailNotVerified();
+    }
+    if (user.getStatus() == UserStatus.DELETION_PENDING) {
+      return new DeletionPending();
     }
     if (passwordEncoder.upgradeEncoding(hash)) {
       user.upgradePasswordHash(passwordEncoder.encode(cmd.password()), now);

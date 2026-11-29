@@ -45,6 +45,7 @@ public class SessionService {
   private final ApplicationEventPublisher publisher;
   private final AuthProperties auth;
   private final Clock clock;
+  private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
   public SessionService(
       RefreshTokenRepository refreshTokens,
@@ -55,7 +56,8 @@ public class SessionService {
       RateLimiter rateLimiter,
       ApplicationEventPublisher publisher,
       AuthProperties auth,
-      Clock clock) {
+      Clock clock,
+      org.springframework.security.crypto.password.PasswordEncoder passwordEncoder) {
     this.refreshTokens = refreshTokens;
     this.users = users;
     this.events = events;
@@ -65,6 +67,7 @@ public class SessionService {
     this.publisher = publisher;
     this.auth = auth;
     this.clock = clock;
+    this.passwordEncoder = passwordEncoder;
   }
 
   /** New family + first refresh token + access token (called by login inside its transaction). */
@@ -137,7 +140,11 @@ public class SessionService {
     RefreshToken next =
         refreshTokens.save(
             current.rotate(tokens.hash(nextRaw), now, now.plus(auth.refreshToken().idleTimeout())));
-    return new Refreshed(tokensFor(user, current.getFamilyId(), nextRaw, next.getExpiresAt(), now));
+    // auth_time stays the time of the password sign-in that started the family (not "now"), so
+    // recent-auth checks cannot be satisfied by refreshing (Step 3.4 known gap, fixed in 3.5).
+    Instant authTime = refreshTokens.familyStartedAt(current.getFamilyId());
+    return new Refreshed(
+        tokensFor(user, current.getFamilyId(), nextRaw, next.getExpiresAt(), authTime));
   }
 
   /** Revokes the presented family if it belongs to the caller; unknown tokens are ignored (204). */
@@ -182,6 +189,87 @@ public class SessionService {
               events.save(
                   SecurityEvent.of(managed, SecurityEventType.LOGOUT_ALL, now, null, null, null));
             });
+  }
+
+  /** One active session (refresh-token family) as shown to its owner. */
+  public record SessionView(
+      UUID id,
+      String deviceLabel,
+      Instant createdAt,
+      Instant lastUsedAt,
+      Instant expiresAt,
+      boolean current) {}
+
+  /** Active sessions of the caller, newest activity first; {@code current} = the JWT's sid. */
+  @Transactional(readOnly = true)
+  public List<SessionView> listSessions(UUID userPublicId, UUID currentSessionId) {
+    rateLimiter.consume("sessions:" + userPublicId, auth.rateLimits().sessionsPerUser());
+    User user = users.findByPublicId(userPublicId).orElse(null);
+    if (user == null) {
+      return List.of();
+    }
+    Instant now = clock.instant();
+    Map<UUID, Instant> starts = new java.util.HashMap<>();
+    for (Object[] row : refreshTokens.familyStartsForUser(user.getId())) {
+      starts.put((UUID) row[0], (Instant) row[1]);
+    }
+    return refreshTokens.findActiveForUser(user.getId(), now).stream()
+        .map(
+            t ->
+                new SessionView(
+                    t.getFamilyId(),
+                    t.getDeviceLabel(),
+                    starts.getOrDefault(t.getFamilyId(), t.getCreatedAt()),
+                    t.getCreatedAt(), // the current token was issued by the last login/refresh
+                    t.getExpiresAt(),
+                    t.getFamilyId().equals(currentSessionId)))
+        .toList();
+  }
+
+  /**
+   * Revokes one of the caller's own sessions. Unknown, expired, already revoked and OTHER USERS'
+   * session ids all return false (-> 404, no information about foreign ids; T-AUTH-07).
+   */
+  @Transactional
+  public boolean revokeSession(UUID userPublicId, UUID sessionId, String clientIp) {
+    rateLimiter.consume("sessions:" + userPublicId, auth.rateLimits().sessionsPerUser());
+    Optional<User> user = users.findByPublicId(userPublicId);
+    if (user.isEmpty()) {
+      return false;
+    }
+    Long userId = user.get().getId();
+    Instant now = clock.instant();
+    if (refreshTokens.findActiveFamilyOfUser(userId, sessionId, now).isEmpty()) {
+      return false;
+    }
+    refreshTokens.revokeFamily(sessionId, RevokeReason.SESSION_REVOKED, now);
+    events.save(
+        SecurityEvent.of(
+            users.getReferenceById(userId),
+            SecurityEventType.SESSION_REVOKED,
+            now,
+            ClientIpResolver.toBytes(clientIp),
+            null,
+            Map.of("sessionId", sessionId.toString())));
+    return true;
+  }
+
+  /**
+   * POST /auth/reauth (U-27): the current password again -> a new access token for the SAME session
+   * with auth_time = now, for actions that need a recent sign-in (export). Returns empty for a
+   * wrong password.
+   */
+  @Transactional
+  public Optional<JwtService.AccessToken> reauthenticate(
+      UUID userPublicId, UUID sessionId, String password) {
+    rateLimiter.consume("reauth:" + userPublicId, auth.rateLimits().reauthPerUser());
+    Optional<User> user = users.findByPublicId(userPublicId);
+    if (user.isEmpty()
+        || user.get().getPasswordHash() == null
+        || !passwordEncoder.matches(password, user.get().getPasswordHash())) {
+      return Optional.empty();
+    }
+    return Optional.of(jwt.issue(user.get(), clock.instant(), sessionId));
   }
 
   /** At most familyLimit active sessions per user: the oldest are revoked (FAMILY_LIMIT). */

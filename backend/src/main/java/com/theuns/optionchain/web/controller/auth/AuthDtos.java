@@ -118,10 +118,38 @@ public final class AuthDtos {
     }
   }
 
+  /** Step 3.5: POST /auth/reauth (U-27). */
+  public record ReauthRequest(@NotNull @Size(max = 1024) String currentPassword) {
+    @Override
+    public String toString() {
+      return "ReauthRequest[<redacted>]";
+    }
+  }
+
+  /** A new access token for the same session (the refresh token is unchanged). */
+  public record AccessTokenResponse(
+      String accessToken, java.time.Instant accessTokenExpiresAt, String tokenType) {
+    @Override
+    public String toString() {
+      return "AccessTokenResponse[accessToken=<redacted>]";
+    }
+  }
+
+  /** POST /auth/cancel-deletion (public; GRACE_PERIOD only). */
+  public record CancelDeletionRequest(
+      @NotBlank @Size(max = 254) String email, @NotNull @Size(max = 1024) String password) {
+    @Override
+    public String toString() {
+      return "CancelDeletionRequest[email=" + email + ", password=<redacted>]";
+    }
+  }
+
   /** Same body for every register/resend outcome (no enumeration). */
   public record StatusResponse(String status) {
     public static final StatusResponse CHECK_EMAIL = new StatusResponse("CHECK_EMAIL");
     public static final StatusResponse VERIFIED = new StatusResponse("VERIFIED");
     public static final StatusResponse EMAIL_CHANGED = new StatusResponse("EMAIL_CHANGED");
+    public static final StatusResponse DELETION_CANCELLED =
+        new StatusResponse("DELETION_CANCELLED");
   }
 }

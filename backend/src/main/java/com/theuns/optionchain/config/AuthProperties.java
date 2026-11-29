@@ -25,6 +25,9 @@ public record AuthProperties(
     @NotNull @Valid AccessToken accessToken,
     @NotNull @Valid RefreshToken refreshToken,
     @NotNull @Valid Lockout lockout,
+    @NotNull @Valid Deletion deletion,
+    /* Sensitive reads (export) need a password authentication this recent (auth_time). */
+    @NotNull Duration recentAuthWindow,
     /* Proxies whose X-Forwarded-For is trusted for the client IP; empty = socket address. */
     @NotNull List<String> trustedProxies) {
 
@@ -80,7 +83,22 @@ public record AuthProperties(
       @NotNull @Valid Limit resetPerIp,
       @NotNull @Valid Limit changePasswordPerUser,
       @NotNull @Valid Limit changeEmailPerUser,
-      @NotNull @Valid Limit confirmEmailPerIp) {}
+      @NotNull @Valid Limit confirmEmailPerIp,
+      @NotNull @Valid Limit exportPerUser,
+      @NotNull @Valid Limit reauthPerUser,
+      @NotNull @Valid Limit deletePerUser,
+      @NotNull @Valid Limit sessionsPerUser) {}
+
+  /**
+   * Account deletion (AUTH_DESIGN 10; D4 resolved: GRACE_PERIOD, 7 days). The job runs every
+   * jobDelay when jobEnabled (off in tests - they call it directly).
+   */
+  public record Deletion(
+      @NotNull com.theuns.optionchain.domain.DeletionMode mode,
+      @NotNull Duration gracePeriod,
+      boolean jobEnabled,
+      @NotNull Duration jobDelay,
+      @Min(1) int jobBatchSize) {}
 
   public record Limit(@Min(1) int capacity, @NotNull Duration period) {}
 }

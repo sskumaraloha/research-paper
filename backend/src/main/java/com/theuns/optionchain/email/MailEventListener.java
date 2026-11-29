@@ -133,6 +133,40 @@ public class MailEventListener {
         "email-changed");
   }
 
+  @Async("mailExecutor")
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void on(MailEvents.DeletionScheduledNotice event) {
+    String date =
+        java.time.format.DateTimeFormatter.ofPattern(
+                "d MMMM yyyy, HH:mm 'UTC'", java.util.Locale.ENGLISH)
+            .withZone(java.time.ZoneOffset.UTC)
+            .format(event.effectiveAt());
+    send(
+        templates.render(
+            "deletion-scheduled",
+            event.to(),
+            "Your account will be deleted",
+            Map.of("effectiveAt", date)),
+        "deletion-scheduled");
+  }
+
+  @Async("mailExecutor")
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void on(MailEvents.DeletionCancelledNotice event) {
+    send(
+        templates.render(
+            "deletion-cancelled", event.to(), "Your account deletion was cancelled", Map.of()),
+        "deletion-cancelled");
+  }
+
+  @Async("mailExecutor")
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void on(MailEvents.AccountDeletedNotice event) {
+    send(
+        templates.render("account-deleted", event.to(), "Your account was deleted", Map.of()),
+        "account-deleted");
+  }
+
   private void send(EmailMessage message, String kind) {
     try {
       email.send(message);

@@ -58,6 +58,40 @@ public class ClientIpResolver {
     }
   }
 
+  /** Stored bytes -> text (export: it is the user's own data). Null-safe. */
+  public static String toText(byte[] ip) {
+    if (ip == null || (ip.length != 4 && ip.length != 16)) {
+      return null;
+    }
+    try {
+      return InetAddress.getByAddress(ip).getHostAddress();
+    } catch (UnknownHostException e) {
+      return null;
+    }
+  }
+
+  /**
+   * Masked for API lists (AUTH_DESIGN 13): IPv4 keeps 3 octets ({@code 203.0.113.x}), IPv6 keeps
+   * the first 3 groups ({@code 2001:db8:85a3::x}).
+   */
+  public static String mask(byte[] ip) {
+    if (ip == null) {
+      return null;
+    }
+    if (ip.length == 4) {
+      return (ip[0] & 0xff) + "." + (ip[1] & 0xff) + "." + (ip[2] & 0xff) + ".x";
+    }
+    if (ip.length == 16) {
+      return String.format(
+              "%x:%x:%x",
+              ((ip[0] & 0xff) << 8) | (ip[1] & 0xff),
+              ((ip[2] & 0xff) << 8) | (ip[3] & 0xff),
+              ((ip[4] & 0xff) << 8) | (ip[5] & 0xff))
+          + "::x";
+    }
+    return null;
+  }
+
   /** Literal check without DNS lookups. */
   static boolean isIpLiteral(String value) {
     return value.matches("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$")

@@ -74,6 +74,15 @@ class A1GuardTest {
   @org.springframework.test.context.bean.override.mockito.MockitoBean
   com.theuns.optionchain.service.account.AccountService accountService;
 
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  com.theuns.optionchain.service.account.SecurityEventQueryService securityEventQueryService;
+
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  com.theuns.optionchain.service.account.DeletionService deletionService;
+
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  com.theuns.optionchain.service.account.ExportService exportService;
+
   @Test
   void noEndpointAcceptsOrReturnsA1Data() {
     List<String> violations = new ArrayList<>();

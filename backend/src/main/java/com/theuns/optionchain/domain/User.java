@@ -106,6 +106,20 @@ public class User {
     this.updatedAt = now;
   }
 
+  /** GRACE_PERIOD deletion requested: login refused until cancelled or deleted. */
+  public void markDeletionPending(Instant now) {
+    this.status = UserStatus.DELETION_PENDING;
+    incrementTokenVersion(now);
+  }
+
+  /** Deletion cancelled within the grace period (only verified users can request deletion). */
+  public void cancelDeletion(Instant now) {
+    if (status == UserStatus.DELETION_PENDING) {
+      this.status = UserStatus.ACTIVE;
+      this.updatedAt = now;
+    }
+  }
+
   /** Marks the email verified and activates the account (ck_users_verified). */
   public void verifyEmail(Instant now) {
     this.emailVerifiedAt = now;

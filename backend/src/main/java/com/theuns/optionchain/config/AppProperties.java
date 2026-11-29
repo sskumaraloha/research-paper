@@ -22,7 +22,13 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "app")
 public record AppProperties(
     /* Public base URL of this API; problem "type" URIs are built from it (API_CONTRACTS 3). */
-    @NotNull URI apiBaseUrl, @NotNull @Valid Cors cors, @NotNull @Valid Mail mail) {
+    @NotNull URI apiBaseUrl,
+    @NotNull @Valid Cors cors,
+    @NotNull @Valid Mail mail,
+    @NotNull @Valid Legal legal) {
+
+  /** Current terms / privacy versions a new user must accept (ACC-17, AUTH_DESIGN 2). */
+  public record Legal(@NotBlank String termsVersion, @NotBlank String privacyVersion) {}
 
   /** CORS for /api/** - exactly the configured extension origins (AUTH_DESIGN 11). */
   public record Cors(

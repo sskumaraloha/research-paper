@@ -3,6 +3,7 @@ package com.theuns.optionchain.web;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -83,10 +84,22 @@ class WebLayerTest {
   }
 
   @Test
-  void futureAuthEndpointsArePermittedAndAnswer404UntilImplemented() throws Exception {
+  void authPathsThatAreNotExplicitlyPublicNeedAuthentication() throws Exception {
+    // Step 3.2: only register / verify-email / resend-verification are public (no wildcard).
     mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content("{}"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.type").value(TYPE_BASE + "unauthorized"));
+    mvc.perform(
+            post("/api/v1/auth/test-only/echo")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void anAuthenticatedUserReachesAnUnknownRouteAsProblemNotFound() throws Exception {
+    mvc.perform(get("/api/v1/nothing-here").with(user("t")))
         .andExpect(status().isNotFound())
-        .andExpect(content().contentType(PROBLEM))
         .andExpect(jsonPath("$.type").value(TYPE_BASE + "not-found"));
   }
 
@@ -96,6 +109,7 @@ class WebLayerTest {
   void validRequestPasses() throws Exception {
     mvc.perform(
             post("/api/v1/auth/test-only/echo")
+                .with(user("t"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"a@example.org\"}"))
         .andExpect(status().isOk())
@@ -106,6 +120,7 @@ class WebLayerTest {
   void beanValidationFailureIsValidationFailedWithFieldErrorsButNoValues() throws Exception {
     mvc.perform(
             post("/api/v1/auth/test-only/echo")
+                .with(user("t"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"not-an-email-secretvalue\"}"))
         .andExpect(status().isBadRequest())
@@ -121,6 +136,7 @@ class WebLayerTest {
   void unknownFieldsAreRejected() throws Exception {
     mvc.perform(
             post("/api/v1/auth/test-only/echo")
+                .with(user("t"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"a@example.org\",\"emailVerified\":true}"))
         .andExpect(status().isBadRequest())
@@ -131,6 +147,7 @@ class WebLayerTest {
   void malformedJsonIsValidationFailed() throws Exception {
     mvc.perform(
             post("/api/v1/auth/test-only/echo")
+                .with(user("t"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":"))
         .andExpect(status().isBadRequest())
@@ -141,6 +158,7 @@ class WebLayerTest {
   void nonJsonBodyIsUnsupportedMediaType() throws Exception {
     mvc.perform(
             post("/api/v1/auth/test-only/echo")
+                .with(user("t"))
                 .contentType(MediaType.TEXT_PLAIN)
                 .content("email=a@example.org"))
         .andExpect(status().isUnsupportedMediaType())
@@ -150,14 +168,14 @@ class WebLayerTest {
 
   @Test
   void wrongMethodIsMethodNotAllowed() throws Exception {
-    mvc.perform(put("/api/v1/auth/test-only/echo"))
+    mvc.perform(put("/api/v1/auth/test-only/echo").with(user("t")))
         .andExpect(status().isMethodNotAllowed())
         .andExpect(jsonPath("$.type").value(TYPE_BASE + "method-not-allowed"));
   }
 
   @Test
   void apiExceptionUsesItsCatalogueType() throws Exception {
-    mvc.perform(get("/api/v1/auth/test-only/api-exception"))
+    mvc.perform(get("/api/v1/auth/test-only/api-exception").with(user("t")))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.type").value(TYPE_BASE + "token-invalid"))
         .andExpect(jsonPath("$.detail").value("Link invalid or expired."));
@@ -165,7 +183,7 @@ class WebLayerTest {
 
   @Test
   void unexpectedExceptionIs500WithoutInternals() throws Exception {
-    mvc.perform(get("/api/v1/auth/test-only/boom"))
+    mvc.perform(get("/api/v1/auth/test-only/boom").with(user("t")))
         .andExpect(status().isInternalServerError())
         .andExpect(content().contentType(PROBLEM))
         .andExpect(jsonPath("$.type").value(TYPE_BASE + "internal-error"))

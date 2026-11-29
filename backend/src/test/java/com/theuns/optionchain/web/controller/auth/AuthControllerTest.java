@@ -1,0 +1,206 @@
+package com.theuns.optionchain.web.controller.auth;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.theuns.optionchain.common.web.ClientIpResolver;
+import com.theuns.optionchain.common.web.RequestIdFilter;
+import com.theuns.optionchain.config.PropertiesConfig;
+import com.theuns.optionchain.config.WebConfig;
+import com.theuns.optionchain.security.ProblemSecurityHandlers;
+import com.theuns.optionchain.security.SecurityConfig;
+import com.theuns.optionchain.security.ratelimit.RateLimitExceededException;
+import com.theuns.optionchain.service.auth.EmailVerificationService;
+import com.theuns.optionchain.service.auth.RegisterCommand;
+import com.theuns.optionchain.service.auth.RegistrationService;
+import com.theuns.optionchain.web.advice.GlobalExceptionHandler;
+import com.theuns.optionchain.web.problem.ApiException;
+import com.theuns.optionchain.web.problem.ProblemFactory;
+import com.theuns.optionchain.web.problem.ProblemType;
+import com.theuns.optionchain.web.problem.ValidationFailedException;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+/** HTTP contract of register / verify-email / resend-verification (services mocked). */
+@WebMvcTest(AuthController.class)
+@Import({
+  PropertiesConfig.class,
+  SecurityConfig.class,
+  ProblemSecurityHandlers.class,
+  ProblemFactory.class,
+  GlobalExceptionHandler.class,
+  RequestIdFilter.class,
+  ClientIpResolver.class,
+  WebConfig.class
+})
+@ActiveProfiles("test")
+class AuthControllerTest {
+
+  static final String TYPE = "http://localhost:8080/problems/";
+  static final String VALID =
+      """
+      {"email":"asha@example.test","password":"correct horse battery staple","displayName":"Asha",
+       "acceptedTermsVersion":"test-terms-v1","acceptedPrivacyVersion":"test-privacy-v1"}\
+      """;
+
+  @Autowired MockMvc mvc;
+  @MockitoBean RegistrationService registration;
+  @MockitoBean EmailVerificationService verification;
+
+  @Test
+  void registerIsPublicAndAnswers202CheckEmail() throws Exception {
+    mvc.perform(
+            post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(VALID)
+                .header("User-Agent", "JUnit"))
+        .andExpect(status().isAccepted())
+        .andExpect(content().json("{\"status\":\"CHECK_EMAIL\"}", true));
+    ArgumentCaptor<RegisterCommand> cmd = ArgumentCaptor.forClass(RegisterCommand.class);
+    verify(registration).register(cmd.capture());
+    org.assertj.core.api.Assertions.assertThat(cmd.getValue().clientIp()).isEqualTo("127.0.0.1");
+    org.assertj.core.api.Assertions.assertThat(cmd.getValue().userAgent()).isEqualTo("JUnit");
+  }
+
+  @Test
+  void concurrentDuplicateInsertStillAnswersTheSame202() throws Exception {
+    doThrow(new DataIntegrityViolationException("uq_users_email_normalized"))
+        .when(registration)
+        .register(any());
+    mvc.perform(
+            post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content(VALID))
+        .andExpect(status().isAccepted())
+        .andExpect(content().json("{\"status\":\"CHECK_EMAIL\"}", true));
+  }
+
+  @Test
+  void beanValidationAndUnknownFields() throws Exception {
+    mvc.perform(
+            post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"email\":\"not-an-email\",\"password\":\"x\",\"acceptedTermsVersion\":\"t\",\"acceptedPrivacyVersion\":\"p\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.type").value(TYPE + "validation-failed"))
+        .andExpect(jsonPath("$.errors[*].field", org.hamcrest.Matchers.hasItem("email")));
+    mvc.perform(
+            post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    VALID.replace("\"displayName\"", "\"emailVerified\":true,\"displayName\"")))
+        .andExpect(status().isBadRequest()); // mass assignment refused
+  }
+
+  @Test
+  void passwordPolicyViolationsAreListedButThePasswordIsNeverEchoed() throws Exception {
+    doThrow(
+            new ValidationFailedException(
+                List.of(
+                    new ProblemFactory.FieldError("password", "PASSWORD_TOO_SHORT"),
+                    new ProblemFactory.FieldError("password", "PASSWORD_COMMON"))))
+        .when(registration)
+        .register(any());
+    mvc.perform(
+            post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content(VALID))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].code").value("PASSWORD_TOO_SHORT"))
+        .andExpect(jsonPath("$.errors[1].code").value("PASSWORD_COMMON"))
+        .andExpect(content().string(not(containsString("correct horse"))));
+  }
+
+  @Test
+  void outdatedConsentIs409WithCurrentVersions() throws Exception {
+    doThrow(
+            new ApiException(
+                ProblemType.CONSENT_VERSION_OUTDATED,
+                "changed",
+                Map.of("currentVersions", Map.of("terms", "t2", "privacy", "p2"))))
+        .when(registration)
+        .register(any());
+    mvc.perform(
+            post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content(VALID))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.type").value(TYPE + "consent-version-outdated"))
+        .andExpect(jsonPath("$.currentVersions.terms").value("t2"));
+  }
+
+  @Test
+  void rateLimitIs429WithRetryAfter() throws Exception {
+    doThrow(new RateLimitExceededException(Duration.ofSeconds(1234)))
+        .when(registration)
+        .register(any());
+    mvc.perform(
+            post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content(VALID))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().string("Retry-After", "1234"))
+        .andExpect(jsonPath("$.type").value(TYPE + "rate-limited"));
+  }
+
+  @Test
+  void verifyEmailSuccessAndInvalidToken() throws Exception {
+    String body = "{\"token\":\"" + "a".repeat(43) + "\"}";
+    mvc.perform(
+            post("/api/v1/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isOk())
+        .andExpect(content().json("{\"status\":\"VERIFIED\"}", true));
+    doThrow(
+            new ApiException(
+                ProblemType.TOKEN_INVALID, "Link invalid or expired - request a new one."))
+        .when(verification)
+        .verify(anyString(), anyString(), any());
+    mvc.perform(
+            post("/api/v1/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.type").value(TYPE + "token-invalid"));
+  }
+
+  @Test
+  void resendAlwaysAnswers202() throws Exception {
+    mvc.perform(
+            post("/api/v1/auth/resend-verification")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"anyone@example.test\"}"))
+        .andExpect(status().isAccepted())
+        .andExpect(content().json("{\"status\":\"CHECK_EMAIL\"}", true));
+    verify(verification).resend(eq("anyone@example.test"), anyString());
+  }
+
+  @Test
+  void nonJsonBodyIs415() throws Exception {
+    mvc.perform(post("/api/v1/auth/register").contentType(MediaType.TEXT_PLAIN).content("x"))
+        .andExpect(status().isUnsupportedMediaType());
+  }
+
+  @Test
+  void landingPageIsPublicWithItsOwnStrictCsp() throws Exception {
+    mvc.perform(get("/app/verify-email.html"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Content-Security-Policy", SecurityConfig.PAGE_CSP))
+        .andExpect(header().string("Referrer-Policy", "no-referrer"))
+        .andExpect(header().string("X-Frame-Options", "DENY"))
+        .andExpect(content().string(containsString("Confirm my email address")));
+    mvc.perform(post("/app/verify-email.html")).andExpect(status().isForbidden());
+  }
+}

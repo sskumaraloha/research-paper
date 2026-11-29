@@ -10,15 +10,28 @@ class AppPropertiesValidationTest {
 
   private static final String ORIGIN = "chrome-extension://meifdjhfogjajeieamkoadpeigcaglpp";
 
+  /** Only AppProperties (AuthProperties has its own defaults in application.yml). */
+  @org.springframework.boot.context.properties.EnableConfigurationProperties(AppProperties.class)
+  static class OnlyAppProperties {}
+
   private final ApplicationContextRunner runner =
-      new ApplicationContextRunner().withUserConfiguration(PropertiesConfig.class);
+      new ApplicationContextRunner().withUserConfiguration(OnlyAppProperties.class);
 
   private ApplicationContextRunner valid() {
     return runner.withPropertyValues(
         "app.api-base-url=https://api.example.org",
         "app.cors.allowed-origins=" + ORIGIN,
         "app.cors.max-age=600s",
-        "app.mail.from=no-reply@example.org");
+        "app.mail.from=no-reply@example.org",
+        "app.legal.terms-version=t1",
+        "app.legal.privacy-version=p1");
+  }
+
+  @Test
+  void missingLegalVersionsFail() {
+    valid()
+        .withPropertyValues("app.legal.terms-version=")
+        .run(ctx -> assertThat(ctx.getStartupFailure()).hasStackTraceContaining("termsVersion"));
   }
 
   @Test

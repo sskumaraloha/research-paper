@@ -81,3 +81,16 @@ app:
     max-age: 600s
   mail:
     from: ${MAIL_FROM:}
+  legal:
+    terms-version: ${TERMS_VERSION:}
+    privacy-version: ${PRIVACY_VERSION:}
+  auth: # AUTH_DESIGN 0 and 12 - defaults, all overridable (A5)
+    argon2: { salt-length: 16, hash-length: 32, parallelism: 1, memory-kib: 19456, iterations: 2 }
+    password: { min-length: 12, max-length: 128, deny-list: classpath:security/common-passwords.txt }
+    email-token: { verify-ttl: PT24H }
+    rate-limits:
+      register-per-ip: { capacity: 5, period: PT1H }
+      per-email: { capacity: 3, period: PT1H } # register + resend-verification (+ forgot-password later)
+      resend-per-ip: { capacity: 10, period: PT1H }
+      verify-per-ip: { capacity: 20, period: PT1H }
+    trusted-proxies: ${TRUSTED_PROXIES:}

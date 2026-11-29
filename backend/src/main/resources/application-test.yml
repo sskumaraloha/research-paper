@@ -1,5 +1,8 @@
 # Automated tests. The datasource comes from Testcontainers (@ServiceConnection) in *IT tests.
 spring:
+  mail: # placeholder target so the SMTP adapter exists; Mailpit ITs override host/port
+    host: localhost
+    port: 1025
   flyway:
     clean-disabled: false # only the throw-away Testcontainers database may be cleaned (DATA_DESIGN 2.2)
 
@@ -9,3 +12,12 @@ app:
     allowed-origins: chrome-extension://meifdjhfogjajeieamkoadpeigcaglpp
   mail:
     from: no-reply@test.invalid
+  legal:
+    terms-version: test-terms-v1
+    privacy-version: test-privacy-v1
+  auth:
+    rate-limits: # high in tests; RateLimitIT sets low limits explicitly
+      register-per-ip: { capacity: 1000, period: PT1H }
+      per-email: { capacity: 1000, period: PT1H }
+      resend-per-ip: { capacity: 1000, period: PT1H }
+      verify-per-ip: { capacity: 1000, period: PT1H }

@@ -78,9 +78,19 @@ class ApplicationIT {
   }
 
   @Test
-  void unknownAuthPathIsProblemNotFound() {
+  void nonPublicAuthPathNeedsAuthentication() {
+    // Step 3.2: only register / verify-email / resend-verification are public (no wildcard).
     ResponseEntity<String> response = http.getForEntity("/api/v1/auth/nothing-here", String.class);
-    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-    assertThat(response.getBody()).contains("/problems/not-found");
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    assertThat(response.getBody()).contains("/problems/unauthorized");
+  }
+
+  @Test
+  void verificationLandingPageIsServedWithItsCsp() {
+    ResponseEntity<String> page = http.getForEntity("/app/verify-email", String.class);
+    assertThat(page.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(page.getBody()).contains("Confirm my email address");
+    assertThat(page.getHeaders().getFirst("Content-Security-Policy"))
+        .isEqualTo(com.theuns.optionchain.security.SecurityConfig.PAGE_CSP);
   }
 }

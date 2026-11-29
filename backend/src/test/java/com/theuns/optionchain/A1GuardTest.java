@@ -46,6 +46,16 @@ class A1GuardTest {
 
   @Autowired RequestMappingHandlerMapping mappings;
 
+  // Collaborators of the real controllers (only their request/response types matter here).
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  com.theuns.optionchain.service.auth.RegistrationService registrationService;
+
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  com.theuns.optionchain.service.auth.EmailVerificationService emailVerificationService;
+
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  com.theuns.optionchain.common.web.ClientIpResolver clientIpResolver;
+
   @Test
   void noEndpointAcceptsOrReturnsA1Data() {
     List<String> violations = new ArrayList<>();

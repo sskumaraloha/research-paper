@@ -84,7 +84,7 @@ class LocalSeedIT {
   void migrationsAreAppliedAndTheSeedIsNotAMigration() {
     assertThat(flyway.info().applied())
         .extracting(i -> i.getVersion().getVersion())
-        .containsExactly("1", "2");
+        .containsExactly("1", "2", "3", "4", "5", "6", "7");
   }
 
   @Test

@@ -1,8 +1,10 @@
 package com.theuns.optionchain.web.advice;
 
+import com.theuns.optionchain.security.ratelimit.RateLimitExceededException;
 import com.theuns.optionchain.web.problem.ApiException;
 import com.theuns.optionchain.web.problem.ProblemFactory;
 import com.theuns.optionchain.web.problem.ProblemType;
+import com.theuns.optionchain.web.problem.ValidationFailedException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import org.slf4j.Logger;
@@ -41,6 +43,28 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problems.withProperties(
             problems.create(ex.type(), ex.getMessage(), request.getRequestURI()), ex.properties());
     return ResponseEntity.status(ex.type().status()).body(body);
+  }
+
+  @ExceptionHandler(ValidationFailedException.class)
+  ResponseEntity<ProblemDetail> handleValidation(
+      ValidationFailedException ex, HttpServletRequest request) {
+    return ResponseEntity.badRequest()
+        .body(
+            problems.validation(
+                "Request validation failed.", request.getRequestURI(), ex.errors()));
+  }
+
+  @ExceptionHandler(RateLimitExceededException.class)
+  ResponseEntity<ProblemDetail> handleRateLimit(
+      RateLimitExceededException ex, HttpServletRequest request) {
+    ProblemDetail body =
+        problems.create(
+            ProblemType.RATE_LIMITED,
+            "Too many requests. Try again later.",
+            request.getRequestURI());
+    return ResponseEntity.status(ProblemType.RATE_LIMITED.status())
+        .header("Retry-After", String.valueOf(ex.retryAfter().toSeconds()))
+        .body(body);
   }
 
   @ExceptionHandler(Exception.class)

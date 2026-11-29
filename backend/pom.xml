@@ -30,6 +30,7 @@
         <logstash-logback-encoder.version>8.1</logstash-logback-encoder.version>
         <bouncycastle.version>1.87</bouncycastle.version>
         <dependency-check-maven.version>13.0.0</dependency-check-maven.version>
+        <bucket4j.version>8.22.0</bucket4j.version>
         <!-- `make migrate` (flyway-maven-plugin) defaults = docker-compose local database, not secrets.
              Override with -Dlocal.db.url=... / -Dlocal.db.user=... / -Dlocal.db.password=... -->
         <local.db.url>jdbc:mysql://localhost:3306/optionchain?connectionTimeZone=UTC&amp;forceConnectionTimeZoneToSession=true</local.db.url>
@@ -39,6 +40,17 @@
 
     <!-- Step 2.4 skeleton. Versions come from the Boot 3.5.16 BOM unless pinned above. -->
     <dependencies>
+        <dependency>
+            <!-- Rate limiting, in-process token buckets (ADR-018). Not in the Boot BOM. -->
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-core</artifactId>
+            <version>${bucket4j.version}</version>
+        </dependency>
+        <dependency>
+            <!-- Bounded, expiring map of rate-limit buckets. Version from the Boot BOM. -->
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>
@@ -52,12 +64,11 @@
         </dependency>
 
         <dependency>
-            <!-- Argon2 for Spring Security's Argon2PasswordEncoder. Test scope in Step 2.5 (proves the
-                 local seed hash); becomes compile scope with registration (CLAUDE.md B4). -->
+            <!-- Argon2 for Spring Security's Argon2PasswordEncoder (CLAUDE.md B4). Compile scope since
+                 Step 3.2 (registration); was test scope in Step 2.5. -->
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcprov-jdk18on</artifactId>
             <version>${bouncycastle.version}</version>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.flywaydb</groupId>

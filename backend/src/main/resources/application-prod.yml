@@ -12,3 +12,6 @@ app:
     allowed-origins: ${EXTENSION_ORIGINS}
   mail:
     from: ${MAIL_FROM}
+  legal:
+    terms-version: ${TERMS_VERSION}
+    privacy-version: ${PRIVACY_VERSION}

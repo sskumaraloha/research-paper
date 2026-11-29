@@ -1279,3 +1279,78 @@ Decisions:
    step).
 10. **Not in this step:** editing the display name (needs the approved `PATCH /me`, not built yet),
     `GET /legal/versions` (approved, not built), Google sign-in / 2FA (U-6), popup account status.
+
+## ADR-039: Step 4.1 Kite setup wizard
+
+Status: Accepted (agent, within owner Step 4.1). Date: 2026-11-29.
+
+Context: owner Step 4.1 (Phase 4, extension-side only); KITE_INTEGRATION_DESIGN 1-2, FRONTEND_DESIGN
+3.7. The design placed the wizard UI in "Step 4.5"; the owner's numbering wins.
+
+Decisions:
+1. **Five steps** as the owner listed: (1) what Kite Connect is + plan (price from config, "verify on
+   Zerodha's site" link, plan answer required); (2) create-app walkthrough with the redirect URL
+   from `chrome.identity.getRedirectURL()` (read-only field + Copy, "paste exactly, incl. the
+   trailing slash", IP-field note); (3) API key + secret (format check only, secret masked with
+   show/hide, paste allowed, trimmed); (4) vault passphrase (advisory strength meter, minimum length
+   from the vault config = 12, repeat, required "cannot be recovered" confirmation); (5) save +
+   confirmation "Nothing left this browser". Design step 6 (Connect / Kite login) is the next step.
+2. **Config, not strings (A5):** `extension/src/config/kiteConfig.ts` (versioned, zod-validated at
+   load): Connect price (Rs 500, per app, GST unknown, checked 2026-11-28, source), price-check URL,
+   developer-console URL. A test fails if any side-panel source contains a currency amount. A TS
+   module rather than JSON (the TS setup has no `resolveJsonModule`); same role as the planned
+   `kite.v1.json`.
+3. **Key format** `[TA]` (exact formats undocumented): trimmed, printable ASCII without spaces, 6-128
+   characters - shared zod schema used by the form AND the bus payload.
+4. **Saving happens in the service worker**, which now owns the vault service (operations
+   serialised): new bus messages `vault.status` and `kite.saveCredentials` (side panel only,
+   `sensitive: true`, 60 s for PBKDF2 600k). The handler creates the vault with the passphrase,
+   seals `{apiKey, apiSecret}` in slot `kite`, and wipes the vault if sealing fails. An existing
+   vault is never overwritten (`VAULT_EXISTS`; unlock/reset belong to the vault screen). No network
+   call - the unit test stubs `fetch` and asserts it is never called; plaintext, key and passphrase
+   never appear in storage or logs.
+5. **Strength meter** is a local heuristic (character pool x length with penalties for repeats,
+   sequences and common words) instead of a dependency such as zxcvbn: advisory only, never blocks a
+   passphrase that meets the minimum.
+6. The wizard keeps keys and passphrase in component state only until the save succeeds, then
+   clears them; the summary shows the key masked (`abcd…wxyz`) and never the secret.
+
+Open (owner): exact Zerodha price article URL (link points to support.zerodha.com until supplied);
+current developer-console field list / screenshots (O-9) to finalise the walkthrough text.
+
+## ADR-040: Step 4.2 Kite login and token exchange
+
+Status: Accepted (agent, within owner Step 4.2). Date: 2026-11-29.
+
+Context: owner Step 4.2; KITE_INTEGRATION_DESIGN 3; facts re-verified (W9) against Zerodha's official
+`pykiteconnect` (kite.trade unreachable from the session) - EXTERNAL_FACTS rows added.
+
+Decisions:
+1. **Split as designed:** the side panel runs `chrome.identity.launchWebAuthFlow` (needs the click,
+   may wait minutes); the service worker does everything with secrets: `kite.login.prepare`
+   (requires an unlocked vault; one-time 32-byte `state` in `storage.session kite.loginState`, sent
+   through `redirect_params`), `kite.login.complete` (validates and exchanges), `kite.status`,
+   `vault.unlock`. Password-carrying / token-carrying messages are `sensitive`, side panel only.
+2. **Redirect validation** (all failures = `KITE_LOGIN_FAILED` with a reason code, Kite is not
+   called): URL parses; origin + path equal `chrome.identity.getRedirectURL()`; `status=success`;
+   `request_token` 6-128 alphanumerics; `state` equal (constant-time), single use (deleted before
+   checks) and younger than 600 s. A rejected/empty `launchWebAuthFlow` = `KITE_LOGIN_CANCELLED`.
+3. **Exchange:** checksum = hex SHA-256 (WebCrypto) of api_key + request_token + api_secret;
+   `POST /session/token` as `application/x-www-form-urlencoded` with `X-Kite-Version: 3`; never
+   retried; the secret itself never travels. Then **`GET /user/profile`** (owner's step) with
+   `Authorization: token key:access`; its `user_id` must equal the exchange's. Only then is
+   `storage.session kite.session {v, accessToken, apiKey, kiteUserId, loginAt}` written - every
+   other response field (enctoken, public_token, refresh_token, email, names, broker) is dropped.
+   The UI shows the user id masked (`AB••34`).
+4. **Minimal client** (`core/kite/kiteClient.ts`): base URL, version and a 7 s timeout from the
+   versioned Kite config; zod envelope `{status, data}` / `{status:"error", error_type}`;
+   TokenException/InputException -> `KITE_TOKEN_REJECTED`, other errors -> `KITE_UNEXPECTED`,
+   network/timeout -> `KITE_UNAVAILABLE`. Kite's message text is never shown or logged. The full
+   client (rate limits, retries, endpoints) is Step 4.4.
+5. **Tests use a real local HTTP mock of Kite** (`extension/test/kite/mockKiteServer.ts`, test-only)
+   that verifies the version header, form encoding and checksum like Kite; a recording fetch asserts
+   no request ever leaves for a non-mock URL.
+6. New AppError codes: KITE_NOT_SET_UP, KITE_LOGIN_CANCELLED, KITE_LOGIN_FAILED, KITE_TOKEN_REJECTED,
+   KITE_UNAVAILABLE, KITE_UNEXPECTED.
+7. The owner's real-key test is a manual checklist: docs/MANUAL_KITE_TEST.md (what to report, no
+   secrets). Disconnect, expiry handling and the full client are later steps.

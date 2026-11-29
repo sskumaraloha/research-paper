@@ -98,6 +98,26 @@ const CATALOGUE = {
   },
   DELETION_NOT_PENDING: { userMessage: 'No account deletion is pending.', retryable: false },
   NOT_FOUND: { userMessage: 'This item no longer exists.', retryable: false },
+  // Kite Connect (Step 4.2). Kite's own message text is never shown (it may change or leak details).
+  KITE_NOT_SET_UP: { userMessage: 'Set up your Kite keys first.', retryable: false },
+  KITE_LOGIN_CANCELLED: { userMessage: 'The Kite login was cancelled.', retryable: true },
+  KITE_LOGIN_FAILED: {
+    userMessage: 'The Kite login did not complete. Please try again.',
+    retryable: true,
+  },
+  KITE_TOKEN_REJECTED: {
+    userMessage:
+      'Kite rejected the login. Check that the API secret matches your app, then try again.',
+    retryable: false,
+  },
+  KITE_UNAVAILABLE: {
+    userMessage: 'Could not reach Kite. Check your connection and try again.',
+    retryable: true,
+  },
+  KITE_UNEXPECTED: {
+    userMessage: 'Kite sent an unexpected answer. Please try again later.',
+    retryable: true,
+  },
 } as const satisfies Record<string, { userMessage: string; retryable: boolean }>;
 
 export const APP_ERROR_CODES = Object.keys(CATALOGUE) as (keyof typeof CATALOGUE)[];

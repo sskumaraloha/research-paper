@@ -4,9 +4,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { usePing } from '../shared/usePing';
 import { AccountApiProvider, busAccountRequest } from './account/accountApi';
 import { AccountApp } from './account/AccountApp';
+import { chromeKiteSetupDeps, KiteSetupProvider } from './kite/kiteSetupApi';
+import { KiteSection } from './kite/KiteSection';
 
 export function App(): React.JSX.Element {
   const request = useMemo(busAccountRequest, []);
+  const kiteDeps = useMemo(chromeKiteSetupDeps, []);
+  const [wizardOpen, setWizardOpen] = useState(false);
   // Step 3.9 (F6): read the deep link once, then remove the token from the address/history.
   const [initialHash] = useState(() => {
     const hash = window.location.hash;
@@ -16,9 +20,14 @@ export function App(): React.JSX.Element {
   return (
     <main>
       <h1>Option Chain Learning Tool</h1>
-      <AccountApiProvider value={request}>
-        <AccountApp initialHash={initialHash} />
-      </AccountApiProvider>
+      <KiteSetupProvider value={kiteDeps}>
+        <KiteSection onWizard={setWizardOpen} />
+      </KiteSetupProvider>
+      {wizardOpen ? null : (
+        <AccountApiProvider value={request}>
+          <AccountApp initialHash={initialHash} />
+        </AccountApiProvider>
+      )}
       <Diagnostics />
     </main>
   );

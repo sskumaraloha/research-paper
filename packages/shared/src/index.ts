@@ -7,3 +7,4 @@ export * from './bus/contract';
 export * from './api/schemas';
 export * from './api/problem';
 export * from './messages/account';
+export * from './messages/kite';

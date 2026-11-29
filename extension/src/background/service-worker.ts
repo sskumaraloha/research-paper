@@ -8,10 +8,16 @@ import {
   PingReply,
   PingRequest,
 } from '@ocl/shared';
-import { accountMessages, createLogger } from '@ocl/shared';
+import { accountMessages, createLogger, kiteMessages } from '@ocl/shared';
 import { createAccountHandlers, createApiClient, createTokenStore } from '../core/api';
 import { chromeRuntime, createBusServer } from '../core/bus';
+import { KITE_CONFIG } from '../config/kiteConfig';
+import { createKiteClient } from '../core/kite/kiteClient';
+import { createKiteLoginService } from '../core/kite/kiteLogin';
+import { createKiteSetupHandlers } from '../core/kite/kiteSetupHandlers';
 import { chromeStorageAreas, createTypedStorage } from '../core/storage/chromeStorage';
+import { DEFAULT_VAULT_CONFIG } from '../core/vault/config';
+import { createVaultService } from '../core/vault/vault';
 import { isFromPage } from '../shared/sender';
 import { withTimeout } from '../shared/withTimeout';
 
@@ -134,6 +140,38 @@ createBusServer({
     tokens,
     logger: logger.child('account'),
     userAgent: navigator.userAgent,
+  }),
+  logger: logger.child('bus'),
+});
+
+// ---------------------------------------------------------------- Kite setup (Step 4.1)
+// The vault lives here (one instance, operations serialised). The wizard's keys are sealed into it
+// locally; nothing is sent over the network.
+const storage = createTypedStorage(chromeStorageAreas(), logger.child('storage'));
+const vault = createVaultService({
+  storage,
+  config: DEFAULT_VAULT_CONFIG,
+  logger: logger.child('vault'),
+});
+createBusServer({
+  registry: kiteMessages,
+  self: 'SERVICE_WORKER',
+  runtime: chromeRuntime(),
+  handlers: createKiteSetupHandlers({
+    vault,
+    // Step 4.2: login + token exchange with the official Kite endpoints (KITE_CONFIG).
+    login: createKiteLoginService({
+      vault,
+      storage,
+      client: createKiteClient({ ...KITE_CONFIG.api, logger: logger.child('kite-api') }),
+      config: {
+        loginUrl: KITE_CONFIG.login.url,
+        stateTtlSeconds: KITE_CONFIG.login.stateTtlSeconds,
+        redirectUrl: chrome.identity.getRedirectURL(),
+      },
+      logger: logger.child('kite-login'),
+    }),
+    logger: logger.child('kite'),
   }),
   logger: logger.child('bus'),
 });

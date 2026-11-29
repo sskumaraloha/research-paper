@@ -1169,3 +1169,52 @@ Decisions:
 7. **Not in this step:** TOTP code on change password/email (U-6); session list. Known gap noted
    for the deletion/export step: a refresh issues `auth_time` = refresh time, so "recent auth"
    must not rely on `auth_time` until it carries the original login time.
+
+## ADR-037: Step 3.5 sessions, security events, deletion, export
+
+Status: Accepted (agent, within owner Step 3.5). Date: 2026-11-29.
+
+Context: owner Step 3.5; AUTH_DESIGN 7, 10, 13; DATA_DESIGN 1.15, 5.1; D4/U-8 resolved (GRACE_PERIOD 7
+days; afterwards only an anonymous deletion record); U-27/U-34 approved (`/auth/reauth`,
+`/auth/cancel-deletion`).
+
+Decisions:
+1. **Sessions** = refresh-token families. `GET /account/sessions`: active families only, `id` =
+   family id (UUIDv7, never the BIGINT), `createdAt` = family start, `lastUsedAt` = last
+   login/refresh, `current` = the access token's `sid`. `DELETE /account/sessions/{id}`: the lookup
+   is always scoped to the caller's user id, so another user's id, an unknown id and an already
+   revoked id all give the same `404 not-found` (IDOR, T-AUTH-07). Event `SESSION_REVOKED`.
+2. **Security events** `GET /account/security-events?cursor=&limit=`: newest first, keyset
+   pagination (no OFFSET), limit 1..100 (default 20), IPs masked (`203.0.113.x`, IPv6 first three
+   groups). The cursor is opaque base64url of (createdAt, row id); it reveals a row id, but the query
+   is always scoped to the caller, so a forged cursor only moves within the caller's own events.
+3. **Deletion** `POST /account/delete {currentPassword, confirm:"DELETE"}` (password re-auth, 5/h):
+   GRACE_PERIOD (D4) -> `202 {DELETION_SCHEDULED, effectiveAt = now + 7 d}`, status
+   `DELETION_PENDING`, every session revoked (`ACCOUNT_DELETION`), `token_version++`, event + mail.
+   Login then answers `403 account-deletion-pending` (only after the right password).
+   `POST /auth/cancel-deletion {email, password}` (public; same IP limit, lockout and uniform 401 as
+   login; `409 deletion-not-pending` only after the right password) restores ACTIVE. IMMEDIATE mode
+   (config) deletes at once and answers `202 {DELETED}`.
+4. **Deletion job:** `@Scheduled` every 5 min (`app.auth.deletion.job-*`). Single-instance assumption
+   (ADR-018) **and** a DB guard instead of ShedLock: each due request is claimed with
+   `SELECT ... FOR UPDATE SKIP LOCKED` in its own transaction, so two runs/instances never process
+   the same request, and a concurrent cancel (which locks the same row) either wins or is skipped.
+   Purge = anonymise the request (user link + IP removed, status COMPLETED) then `DELETE FROM users`;
+   ON DELETE CASCADE removes consents, tokens, sessions, security events (U-8 default: nothing kept
+   except the anonymous request). Confirmation mail to the address captured before deletion. Off in
+   the test profile; ITs call the job method directly.
+5. **Export** `GET /account/export`: JSON attachment, `Cache-Control: no-store`, generated on request
+   and never stored; account, consents (full IP - the user's own data), sessions (one per family),
+   security events, email-verification/change records, password-reset requests, deletion requests,
+   preferences `{}`. Secrets excluded by construction (explicit field lists; no password hash, no
+   token hash). Requires a **recent password sign-in**: `auth_time` within 5 min, else
+   `403 recent-auth-required`; `POST /auth/reauth {currentPassword}` returns a new access token
+   for the same session with `auth_time = now` (deviation: an `AccessTokenResponse`, not a full
+   `TokenResponse` - the refresh token is unchanged). 1 export/hour/user. Event `DATA_EXPORTED`.
+6. **auth_time fix (Step 3.4 known gap):** a refresh now keeps `auth_time` = the family's first
+   token time (the password sign-in), so refreshing never counts as a recent authentication.
+7. Migration is **V8** (`deletion_requests`, DATA_DESIGN 1.15 exactly); DATA_DESIGN/IMPLEMENTATION_PLAN
+   named it V10 because MFA/Google tables were planned before it (U-6 later).
+8. **Not in this step:** purge jobs for expired tokens / old events / unverified accounts
+   (DATA_DESIGN 5.1 retention), per-user 120/min limit on all endpoints (only the new read
+   endpoints use it), preferences in the export (sync is a later step).

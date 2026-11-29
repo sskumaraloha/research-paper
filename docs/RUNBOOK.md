@@ -81,3 +81,15 @@ takes effect within 30 s.
   your safety"); look for `REFRESH_TOKEN_REUSE` rows in `security_events`.
 - Force-logout one user: `UPDATE users SET token_version = token_version + 1 WHERE public_id = ...`
   plus revoking their `refresh_tokens` rows - the same effect as `POST /api/v1/auth/logout-all`.
+
+## 4. Account deletion job (Step 3.5, ADR-037)
+
+- Runs every `app.auth.deletion.job-delay` (5 min) when `app.auth.deletion.job-enabled=true`
+  (default; off in tests). Each due `deletion_requests` row is claimed with
+  `FOR UPDATE SKIP LOCKED`, so running more than one instance is safe without ShedLock.
+- Log lines: `deletion job: N account(s) deleted`, `account deleted (request <public id>)`;
+  failures log `deletion job failed; will retry on the next run` and the request stays PENDING.
+- Pending requests: `SELECT public_id, effective_at FROM deletion_requests WHERE status = 'PENDING'`.
+- Completed requests keep only mode, status and times (no user link, no IP) - U-8 default.
+- Backups still contain deleted accounts until they rotate out; a restore must re-apply completed
+  deletions (DATA_DESIGN 5.1) - procedure to be written with OPS-03.

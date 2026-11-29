@@ -132,6 +132,7 @@ None (no code yet).
 | 2026-11-28 | Kite redirect test: owner does a quick console check now, full login test at Step 4.2 | Agent recommendation | B-4 |
 | 2026-11-28 | Backend token storage in extension: access in memory + storage.session, refresh in storage.local (ADR-019) | Owner (Step 1.2) | ADR-019 |
 | 2026-11-29 | `journal_entries` from the Step 1.3 list NOT created in MySQL because of ADR-006 (owner); journal in IndexedDB | Agent (follows ADR-006) | U-30 |
+| 2026-11-29 | NSE F&O 2026 holidays and timings verified from owner paste (close 15:40) - market calendar config source for Step 5.5 | Owner | EXTERNAL_FACTS B |
 | 2026-11-29 | Commit and push owner answers, ADR-021..023, CLAUDE.md A4 change, Nifty 50 reference file ("push all") | Owner | - |
 | 2026-11-29 | CLAUDE.md A4 changed: opt-in, labelled AI strike/trade recommendations (personal use) | Owner | ADR-023 |
 | 2026-11-29 | Load tests manual by owner; ADR-020 rejected; BL tests removed from CI | Owner | TEST_STRATEGY 2.6 |
@@ -235,7 +236,7 @@ WebSocket URL/limits/packet layout, instruments CSV, quote limits (official page
 | Historical max range per request | NOT VERIFIED | Historical feature |
 | Instruments gzip delivery | NOT VERIFIED - test in build | MKT-01 |
 | Offsite basket details | Search snippet only | UI-11 |
-| NSE F&O holidays + F&O timings (15:40 close?) | NOT VERIFIED / secondary | MKT-07 |
+| NSE F&O holidays + F&O timings | Verified 2026-11-29 (owner paste of official page): 16 holidays incl. 15-Jan; close 15:40 | MKT-07 |
 | Nifty 50 CSV; BSE contract list | NOT VERIFIED / secondary | MKT-02 |
 | Gemini price, live terms | NOT VERIFIED / partially (terms archive) | AI phase |
 | Gemini CORS from extension origin | Verified 2026-11-29 by live preflight (curl); confirm inside Chrome | AI build step |

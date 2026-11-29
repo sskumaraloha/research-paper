@@ -71,7 +71,16 @@ Pinned outside the BOM (cut-off "at least two weeks old": released on or before 
 |---|---|---|---|---|
 | org.springdoc:springdoc-openapi-starter-webmvc-api | 2.10.0 (2026-10-24; built against Boot 3.5.16) | OpenAPI spec generated from code (B5); `-api` (no Swagger UI) to keep the surface small | Apache-2.0 | 2.10.1 too new (2026-11-20); 3.x targets Boot 4; `-ui` variant (adds Swagger UI) |
 | net.logstash.logback:logstash-logback-encoder | 8.1 (2025-04-05) | JSON log encoder + `MaskingJsonGeneratorDecorator` hooks used by our redaction maskers (B5) | Apache-2.0 | 9.0 needs Jackson 3 (`tools.jackson`), Boot 3.5 ships Jackson 2; Boot's built-in structured logging (no masking hook for nested fields) |
-| Docker image `mysql` (Testcontainers) | 8.4.11 (2026-10-19) | Integration tests on the same MySQL line as production | GPL-2.0 (server, test-only) | 8.4.13 (named in ADR-010) too new (2026-11-24); there is no 8.4.12 tag |
+| org.bouncycastle:bcprov-jdk18on | 1.87 (2026-11-11) | Argon2 for Spring Security's `Argon2PasswordEncoder`; **test scope** in Step 2.5 (proves the local seed hash), compile scope with registration | MIT (Bouncy Castle licence) | password4j; 1.86 (older, no reason) |
+| Docker image `axllent/mailpit` (docker-compose) | v1.33.1 (2026-11-07) | Local SMTP catcher + web UI (ADR-017) | MIT | v1.34 too new (2026-11-17); MailHog (unmaintained) |
+| org.owasp:dependency-check-maven | 13.0.0 (2026-08-03) | Maven vulnerability gate, CVSS >= 7 fails (Step 2.6, docs/CI.md) | Apache-2.0 | Snyk (needs account/token); 12.2.2 (older major) |
+| flyway-maven-plugin | 11.7.2 (Boot BOM) | `make migrate` against the local database | Apache-2.0 | Migrate only via app start-up |
+| Docker image `mysql` (Testcontainers + docker-compose) | 8.4.11 (2026-10-19) | Integration tests on the same MySQL line as production | GPL-2.0 (server, test-only) | 8.4.13 (named in ADR-010) too new (2026-11-24); there is no 8.4.12 tag |
+
+## Both branches - CI (GitHub Actions, Step 2.6)
+
+Actions pinned by commit SHA - list and update procedure in docs/CI.md section 1
+(checkout v7.0.1, setup-node v7.1.0, setup-java v6.3.0, cache v6.1.0; all MIT).
 
 ## Both branches - tools
 

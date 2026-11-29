@@ -58,6 +58,7 @@ app:
       grace-period: P7D                          # used only in GRACE_PERIOD mode
     cors:
       allowed-origins: ${EXTENSION_ORIGINS}       # chrome-extension://<prod-id>,chrome-extension://<dev-id>
+      # implemented (Step 2.4) as app.cors.allowed-origins + app.cors.max-age (AppProperties)
     consent:
       terms-version: ${TERMS_VERSION}
       privacy-version: ${PRIVACY_VERSION}
@@ -491,7 +492,7 @@ Requires recent authentication (section 7 notes). Event `DATA_EXPORTED`.
 | Allowed origins | exactly the configured list: `chrome-extension://<prod-id>` and, in dev profiles only, `chrome-extension://<dev-id>`. No wildcards, no `null`. |
 | Allowed methods | `GET, POST, PATCH, DELETE` |
 | Allowed request headers | `Authorization, Content-Type` |
-| Exposed headers | `Retry-After` |
+| Exposed headers | `Retry-After`, `X-Request-Id` (correlation id, added Step 2.4) |
 | Allow credentials | **false** (no cookies are used) |
 | Max age | 600 s `[TA]` |
 

@@ -1,0 +1,52 @@
+# Local development services (Step 2.5). Start: `make up`  Stop: `make down`.
+# Everything binds to 127.0.0.1 only. Credentials are local-only defaults, NOT secrets;
+# override via environment variables or a git-ignored .env next to this file.
+name: optionchain
+
+services:
+  mysql:
+    # Same tag as the Testcontainers tests (MySqlTestcontainersConfig, ADR-029). MySQL 8.4 LTS.
+    image: mysql:8.4.11
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: optionchain
+      MYSQL_USER: ${DB_USERNAME:-optionchain}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-optionchain-local}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-optionchain-root-local}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+    ports:
+      - "127.0.0.1:${DB_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # Local-dev marker the seed requires (runs only when the volume is first created).
+      - ./src/local-seed/compose-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Healthy only when the app user can log in and run a query.
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" -e 'SELECT 1' optionchain"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  mailpit:
+    # Catches every mail the backend sends (ADR-017); nothing leaves the machine.
+    image: axllent/mailpit:v1.33.1
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: 500
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    ports:
+      - "127.0.0.1:${SMTP_PORT:-1025}:1025" # SMTP
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025" # web UI: http://localhost:8025
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  mysql-data:

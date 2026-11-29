@@ -217,10 +217,11 @@ Stryker for analytics) as a nightly job.
 | `backend.yml` / build-test | Every push/PR on `backend` | `./mvnw -B verify` (surefire: BU, BW; failsafe: BI, BA, BC with Testcontainers - Docker is available on GitHub-hosted Ubuntu runners `[TA]`); JaCoCo gate; Enforcer (no H2); jar scan; migration-edit check; OpenAPI lint + springdoc diff | BU BW BI BA BC CI |
 | `backend.yml` / security | Every PR | OWASP dependency check, secret scan | CI |
 | `backend-load.yml` | Nightly + manual | docker-compose up; Gatling scenarios; publish report | BL |
-| `frontend.yml` / check | Every push/PR on `frontend` | `npm ci`; `tsc -b`; ESLint; Vitest (FU, FC, FP fixed seed) with coverage gates | FU FC FP |
+| `frontend.yml` / check | Every push/PR on `frontend` | `pnpm install --frozen-lockfile`; Prettier; ESLint; `pnpm typecheck`; Vitest (FU, FC, FP fixed seed); coverage gates still to add | FU FC FP |
 | `frontend.yml` / build | Every PR | `vite build` (prod); `scan-bundle.mjs`; manifest-vs-permissions check; `npm audit` | CI |
 | `frontend.yml` / e2e | Every PR (smoke: onboarding, chain live, expiry, hand-off) | build e2e mode; start mocks; Playwright under xvfb | FE |
 | `frontend-nightly.yml` | Nightly | full Playwright suite; fast-check random seeds; mutation tests | FE FP |
+| (Step 2.6 status) | - | Implemented so far: frontend check/build/audit, backend verify + dependency-check, secret-scan - see docs/CI.md; e2e, coverage gates, OpenAPI diff, jar scan, migration check still to come | - |
 | All workflows | - | Actions pinned to commit SHA; no secrets needed (no real Kite/Gemini calls in CI) | - |
 
 Real Kite or Gemini calls are **never** part of CI; they are manual owner-

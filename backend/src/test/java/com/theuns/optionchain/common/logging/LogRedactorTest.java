@@ -59,6 +59,28 @@ class LogRedactorTest {
         .isEqualTo("header token [REDACTED] sent");
   }
 
+  @org.junit.jupiter.params.ParameterizedTest
+  @ValueSource(
+      strings = {
+        "newPassword=hunter2pw",
+        "{\"newPassword\":\"hunter2pw\"}",
+        "currentPassword: hunter2pw",
+        "client_secret=hunter2pw",
+        "api_secret=hunter2pw",
+        "x-api-key: hunter2pw",
+        "Authorization: Basic aHVudGVyMnB3OmZvbw==",
+        "GET /callback?request_token=hunter2pw&status=success",
+        "enctoken=hunter2pw",
+        "totp_code=hunter2pw",
+        "recovery_code=hunter2pw",
+        "GET /v1beta/models?key=hunter2pw"
+      })
+  void prefixedKeysAndOtherShapesFoundInTheStep27ReviewAreRedacted(String text) {
+    String out = LogRedactor.redactText(text);
+    assertThat(out).as(text).doesNotContain("hunter2pw").doesNotContain("aHVudGVyMnB3");
+    assertThat(out).contains(LogRedactor.MASK);
+  }
+
   @Test
   void ordinaryTextIsUnchanged() {
     String text = "User registered; verification mail queued (token expires in 24h)";

@@ -4,11 +4,13 @@
 <configuration>
     <conversionRule conversionWord="redactedMsg"
                     class="com.theuns.optionchain.common.logging.RedactingMessageConverter"/>
+    <conversionRule conversionWord="redactedEx"
+                    class="com.theuns.optionchain.common.logging.RedactingThrowableConverter"/>
 
     <springProfile name="local">
         <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
             <encoder>
-                <pattern>%d{HH:mm:ss.SSS} %-5level [%X{requestId:-}] %logger{36} - %redactedMsg%n%ex</pattern>
+                <pattern>%d{HH:mm:ss.SSS} %-5level [%X{requestId:-}] %logger{36} - %redactedMsg%n%redactedEx</pattern>
             </encoder>
         </appender>
     </springProfile>

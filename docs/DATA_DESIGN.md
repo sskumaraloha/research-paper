@@ -86,7 +86,7 @@ CREATE TABLE users (
   email_verified_at  DATETIME(6)     NULL,
   password_hash      VARCHAR(255)    CHARACTER SET ascii COLLATE ascii_bin NULL,  -- Argon2id PHC string; NULL = Google-only
   display_name       VARCHAR(64)     NULL,
-  status             VARCHAR(24)     NOT NULL,
+  status             VARCHAR(24)     CHARACTER SET ascii COLLATE ascii_bin NOT NULL,  -- Step 2.7: case-sensitive CHECK
   token_version      INT UNSIGNED    NOT NULL,                 -- AUTH_DESIGN 5.1 'ver' claim
   mfa_enabled        BOOLEAN         NOT NULL,
   created_at         DATETIME(6)     NOT NULL,
@@ -528,7 +528,8 @@ The endpoints and flows in AUTH_DESIGN are unchanged; only storage names and typ
 | File | Tables | Roadmap step |
 |---|---|---|
 | `V1__baseline.sql` (created Step 2.4, owner's name; was planned as `V1__baseline_conventions.sql`) | none - conventions comment + `SELECT 1` | 2.4 (done) |
-| `V2__create_users_and_consents.sql` | `users`, `consents` | 2.1 |
+| `V2__create_users.sql` (created Step 2.5, owner decision: needed for the local seed user) | `users` (exact DDL of 1.3) | 2.5 (done) |
+| `V3__create_consents.sql` (renumbered in Step 2.5; every planned number below shifts by +1 - numbers are assigned at merge) | `consents` | auth steps |
 | `V3__create_email_and_reset_tokens.sql` | `email_verification_tokens`, `password_reset_tokens` | 2.2 |
 | `V4__create_refresh_tokens.sql` | `refresh_tokens` | 2.3 |
 | `V5__create_security_events.sql` | `security_events` | 2.x / 3.x |
@@ -733,7 +734,8 @@ permissions; it would also need a row in PERMISSIONS_JUSTIFICATION.md).
 | `journal` | Until the user deletes entries | User data - never auto-pruned |
 | `meta` | Load records older than instruments retention | - |
 
-**Cleanup job** (runs in the offscreen document, no `alarms` permission needed):
+**Cleanup job** (runs in the offscreen document; *superseded in part by ADR-027: the `alarms`
+permission now exists, so scheduled runs may use chrome.alarms*):
 1. after each successful instruments load;
 2. on offscreen-document start (covers browser restarts);
 3. on quota pressure: before writing a snapshot, if the last estimate shows

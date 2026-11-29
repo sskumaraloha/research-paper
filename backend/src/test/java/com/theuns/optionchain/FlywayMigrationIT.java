@@ -25,20 +25,27 @@ class FlywayMigrationIT {
   @Autowired JdbcTemplate jdbc;
 
   @Test
-  void baselineMigrationWasAppliedOnMySql() {
+  void allMigrationsWereAppliedOnMySql() {
     MigrationInfo[] applied = flyway.info().applied();
-    assertThat(applied).hasSize(1);
+    assertThat(applied).hasSize(2); // V1 baseline, V2 users (Step 2.5)
     assertThat(applied[0].getVersion().getVersion()).isEqualTo("1");
     assertThat(applied[0].getDescription()).isEqualTo("baseline");
     assertThat(applied[0].getState()).isEqualTo(MigrationState.SUCCESS);
+    assertThat(applied[1].getState()).isEqualTo(MigrationState.SUCCESS);
     assertThat(flyway.info().pending()).isEmpty();
 
     List<Map<String, Object>> history =
         jdbc.queryForList(
             "SELECT version, script, success FROM flyway_schema_history ORDER BY installed_rank");
-    assertThat(history).hasSize(1);
+    assertThat(history).hasSize(2);
     assertThat(history.get(0)).containsEntry("script", "V1__baseline.sql");
+    assertThat(history.get(1)).containsEntry("script", "V2__create_users.sql");
     assertThat(String.valueOf(history.get(0).get("success"))).isIn("1", "true");
+  }
+
+  @Test
+  void theLocalSeedIsNotAppliedOutsideTheLocalProfile() {
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users", Integer.class)).isZero();
   }
 
   @Test

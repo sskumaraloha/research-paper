@@ -39,20 +39,20 @@ public final class LogRedactor {
   private static final List<Rule> VALUE_RULES =
       List.of(
           new Rule(Pattern.compile("(?i)\\bBearer\\s+[^\\s\"',;]+"), "Bearer " + MASK),
+          new Rule(Pattern.compile("(?i)\\bBasic\\s+[A-Za-z0-9+/=]{8,}"), "Basic " + MASK),
           new Rule(Pattern.compile("(?i)\\btoken\\s+[^\\s:\"',;]+:[^\\s\"',;]+"), "token " + MASK),
           new Rule(
               Pattern.compile("\\beyJ[A-Za-z0-9_-]{5,}\\.[A-Za-z0-9_-]{5,}\\.[A-Za-z0-9_-]*"),
               MASK),
+          // key=value / key: value / "key":"value" - the key may carry any prefix (newPassword,
+          // client_secret, request_token, x-api-key, ...). Step 2.7 review: prefixes were missed.
           new Rule(
               Pattern.compile(
-                  "(?i)([?&](?:api[_-]?key|key|access[_-]?token|refresh[_-]?token|token|secret"
-                      + "|password|passphrase|code)=)[^&\\s#\"']+"),
+                  "(?i)\\b([A-Za-z0-9_-]*(?:password|passphrase|secret|api[_-]?key|token|checksum"
+                      + "|totp|recovery[_-]?code)[A-Za-z0-9_-]*\"?\\s*[:=]\\s*\"?)[^\\s,;\"'&}]+"),
               "$1" + MASK),
-          new Rule(
-              Pattern.compile(
-                  "(?i)\\b((?:password|passphrase|secret|api[_-]?secret|api[_-]?key"
-                      + "|access[_-]?token|refresh[_-]?token)\"?\\s*[:=]\\s*\"?)[^\\s,;\"'&}]+"),
-              "$1" + MASK),
+          // Query parameters without such a key word in the name (e.g. ?key=, ?code=).
+          new Rule(Pattern.compile("(?i)([?&](?:key|code)=)[^&\\s#\"']+"), "$1" + MASK),
           new Rule(Pattern.compile("\\bAIza[0-9A-Za-z_-]{30,}"), MASK));
 
   private LogRedactor() {}

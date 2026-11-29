@@ -2,6 +2,8 @@ package com.theuns.optionchain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.theuns.optionchain.common.web.RequestIdFilter;
 import com.theuns.optionchain.config.AppProperties;
 import com.theuns.optionchain.support.MySqlTestcontainersConfig;
@@ -28,6 +30,7 @@ class ApplicationIT {
   @Autowired TestRestTemplate http;
   @Autowired AppProperties properties;
   @Autowired HealthEndpoint healthEndpoint;
+  private final ObjectMapper json = new ObjectMapper();
 
   @Test
   void contextLoadsWithValidatedProperties() {
@@ -36,18 +39,19 @@ class ApplicationIT {
   }
 
   @Test
-  void healthIsUpAndShowsNoDetails() {
-    ResponseEntity<String> response = http.getForEntity("/actuator/health", String.class);
-    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isEqualTo("{\"status\":\"UP\"}");
-  }
-
-  @Test
-  void livenessAndReadinessAreUp() {
-    for (String path : new String[] {"/actuator/health/liveness", "/actuator/health/readiness"}) {
+  void healthIsUpAndShowsNoDetails() throws Exception {
+    // Step 2.7 review: with probes enabled the root response also lists "groups", so the body is
+    // parsed instead of compared as a string.
+    for (String path :
+        new String[] {
+          "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness"
+        }) {
       ResponseEntity<String> response = http.getForEntity(path, String.class);
       assertThat(response.getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
-      assertThat(response.getBody()).as(path).isEqualTo("{\"status\":\"UP\"}");
+      JsonNode body = json.readTree(response.getBody());
+      assertThat(body.path("status").asText()).as(path).isEqualTo("UP");
+      assertThat(body.has("components")).as(path + " components hidden").isFalse();
+      assertThat(body.has("details")).as(path + " details hidden").isFalse();
     }
   }
 

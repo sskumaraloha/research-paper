@@ -917,3 +917,105 @@ and "no non-UI module imports React or touches the DOM".
 10. **V1 file name** `V1__baseline.sql` (owner's step) instead of DATA_DESIGN's planned
     `V1__baseline_conventions.sql`; content: conventions comment + `SELECT 1`.
 
+## ADR-030: Step 2.5 local development environment
+
+- **Date:** 2026-11-29
+- **Status:** Accepted (owner chose option 1 for the seed; rest agent within Step 2.5)
+
+### Decisions
+1. **Seed needs a users table early.** Options: (1) create `V2__create_users.sql` now with the
+   exact DATA_DESIGN 1.3 DDL + an Argon2id-hashed dev user; (2) same table, user without a
+   password; (3) defer the seed. **Owner chose (1).** BouncyCastle is added in test scope only
+   (the hash was generated with Spring Security's `Argon2PasswordEncoder`, AUTH_DESIGN 0 parameters,
+   and `LocalSeedTest` proves it matches). Consents move to V3.
+2. **Seed mechanism:** a Flyway `afterMigrate` callback (idempotent upsert, editable, not
+   checksummed) in `backend/src/local-seed/db`, referenced as `filesystem:` location only by
+   `application-local.yml` and the flyway-maven-plugin - so it is **not in the jar**.
+   `LocalSeedGuard` (a `FlywayConfigurationCustomizer`) aborts start-up before migrate if the
+   seed location appears without `local` or with `prod`. Rejected: versioned seed migration
+   (would sit in schema history and need renumbering), `R__` script (DATA_DESIGN 2.3 forbids data),
+   Java `ApplicationRunner` (needs the password encoder bean that comes with registration).
+3. **docker-compose** in `backend/` (backend branch): `mysql:8.4.11` (same tag as the tests)
+   with utf8mb4 / `utf8mb4_0900_ai_ci` / UTC server defaults and a healthcheck that logs in as the
+   app user; `axllent/mailpit:v1.33.1` with `readyz` healthcheck. Ports bound to 127.0.0.1 only.
+   No Redis (no ADR requires it - ADR-018 is in-process).
+4. **Task runner:** one root `Makefile`, identical on both branches, finds the other checkout
+   (`../rp-frontend`, `../rp-backend`) or takes `FE_DIR` / `BE_DIR`. Windows: WSL2/Git Bash, or the
+   raw-command table in LOCAL_SETUP.md. Rejected: package scripts (cannot reach the backend branch's
+   Maven project), a second runner such as `just` (extra tool).
+5. **`migrate`** = flyway-maven-plugin (version from the Boot BOM) against the local database incl.
+   the seed, with local defaults overridable via `-Dlocal.db.*`; never bound to the build.
+
+## ADR-031: Step 2.6 CI pipeline
+
+- **Date:** 2026-11-29
+- **Status:** Accepted (agent, within the owner's Step 2.6) - platform needs owner confirmation (D10)
+
+### Decisions
+1. **Platform GitHub Actions.** The step says "per D10", but no D10 exists in the docs; the code
+   is on GitHub and TEST_STRATEGY 6 already planned Actions. Alternatives (GitLab CI, Jenkins)
+   would need a mirror or a server.
+2. **Three workflow files, identical on both branches**, scoped by branch filters - `.github/`
+   joins the shared-file list (like `docs/`, `Makefile`).
+3. **Maven scan: OWASP dependency-check** (no account) rather than Snyk (token, third-party
+   upload of the dependency list). Needs an `NVD_API_KEY` secret for usable speed. OSS Index
+   analyzer off (needs an account); test scope skipped (not shipped).
+4. **JS scan: `pnpm audit --json`** (same npm advisory data as `npm audit`, works with the pnpm
+   lockfile) filtered by `scripts/audit-js.mjs` (not `--ignore`, which persists ignores into
+   pnpm-workspace.yaml), which enforces reviewed, expiring suppressions in
+   `audit-suppressions.json` (frontend-only files, like `scan-bundle.mjs`).
+5. **Suppressions expire** (max 90 days) on both sides; expiry re-fails the build (docs/CI.md 4).
+6. **CI never skips the Testcontainers ITs** (`-DskipITs` is local-only); the verify job checks
+   `docker info` first.
+
+## ADR-032: Step 2.7 foundation review - findings and dispositions
+
+- **Date:** 2026-11-29
+- **Status:** Accepted (agent; owner approval needed before Phase 3)
+
+### Context
+Owner's Step 2.7: review all Phase 2 output, confirm A1 cannot be violated yet, prove the bundle
+scan catches a planted mock marker, fix High issues. "U2-style" is not defined in the docs; the
+review was run as a severity-ranked review against CLAUDE.md (A, W, B, F rules), correctness,
+security, tests and doc consistency, by two independent reviewers (frontend; backend + CI) plus
+the agent's own checks. Every finding was re-verified before action.
+
+### Fixed (High)
+- Backend: ApplicationIT exact health body (would fail: root health lists `groups`); LocalSeedIT
+  expected DataIntegrityViolationException (MySQL CHECK = 3819/HY000 is not mapped) - both would
+  have failed on the first CI run.
+- Frontend: redaction missed secrets in JSON text (`"access_token":"..."`) and prefixed/suffixed
+  names (newPassword, client_secret, request_token, enctoken, totp_code, Basic auth) - fixed on
+  BOTH sides (same rule), tests per case; ESLint `chrome.storage.sync` ban matched nothing -
+  `no-restricted-syntax` selectors added (verified catching dot and computed access).
+
+### Fixed (Medium / Low, cheap and security-relevant)
+- Local seed could reach a non-local database via Maven/Flyway overrides: the seed now first reads
+  `local_dev.marker`, created only by the docker-compose init script (separate schema so Flyway
+  still sees an empty `optionchain`); fails loudly elsewhere. Seed uses row alias instead of
+  deprecated `VALUES()`.
+- Migration-edit gate (B3) did not exist: `scripts/check-migrations.sh` in backend CI.
+- Bundle scan gaps: any `/orders` path (A3), `Function(` without `new`, computed `['sync']`,
+  mock hosts, all text files scanned. Found a real hit: zod 4's CSP feature probe - allowed as a
+  documented exact-snippet exception.
+- Offscreen sender check accepted any own page without a tab (side panel, popup) - now the strict
+  core check; this exposed that offscreen documents have no `chrome.runtime.getManifest` -> the
+  sender policy falls back to the built service-worker name, pinned by the e2e manifest test.
+- Offscreen creation race (await an in-progress creation first). Vault operations serialised
+  (parallel unlocks skipped the wait / lost failures; changePassphrase vs putSecret);
+  removeSecret needs an unlocked vault; wait-test claim now asserted.
+- V2 (not yet merged): `status` uses `ascii_bin` (case-sensitive CHECK), REVERSE comment.
+- Local text logs redact stack traces (`%redactedEx`); default in-memory user removed; `make migrate`
+  shows `flyway:info`; A1 guard requires record DTO request bodies; doc mismatches fixed
+  (AUTH_DESIGN headers/config key, alarms supersession, TEST_STRATEGY CI row, LOCAL_SETUP health
+  body, gitleaks on macOS/Windows, DATA_DESIGN V3 numbering, CI cache comment).
+
+### Deferred (with reason)
+- `/api/v1/auth/**` permitAll for all methods - tighten to the public POST list when the first auth
+  endpoints land (needs the real paths; the web-slice tests use this prefix today).
+- HSTS behind a TLS-terminating proxy (`server.forward-headers-strategy`) - depends on hosting (U-11).
+- E2E can run against a stale `dist/` (`make e2e` builds first; CI has no e2e yet).
+- OI snapshot zod refinements (array lengths, ascending strikes) - with the snapshot step (6.4).
+- Iteration upgrade blocks unlock if one slot is corrupt - handle with the vault handlers (4.1).
+- Over-redaction of `instrumentToken` (accepted, ADR-028); `GET /error` directly returns 500 (harmless).
+

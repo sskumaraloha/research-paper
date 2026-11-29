@@ -129,7 +129,8 @@ Run from either checkout.
 | `make fe-dev` | Extension dev server with hot reload; load `extension/dist-dev` unpacked once |
 | `make fe-build` | Production build into `extension/dist` + bundle scan |
 | `make fe-test` | Frontend unit tests (Vitest) |
-| `make e2e` | `fe-build`, then Playwright tests that load the built extension |
+| `make e2e` | `fe-build`, then Playwright tests that load the built extension (the account e2e is skipped) |
+| `make e2e-account` | Account e2e (register -> Mailpit link -> verify -> login -> sessions -> logout) against the running local backend: needs `make up` and `make be-run` first |
 | `make lint-all` | Prettier + ESLint + tsc (frontend), Spotless + Enforcer (backend) |
 | `make down` | Stop services (data kept); `make down V=1` also deletes the database volume |
 
@@ -191,6 +192,7 @@ Paths: run frontend commands in `rp-frontend`, backend commands in `rp-backend/b
 | fe-build | `pnpm --filter @ocl/extension build` then `pnpm --filter @ocl/extension scan` |
 | fe-test | `pnpm test` |
 | e2e | fe-build, then `pnpm --filter @ocl/extension test:e2e` |
+| e2e-account | `OCL_API_BASE_URL=http://localhost:8080 pnpm --filter @ocl/extension build`, then `OCL_E2E_BACKEND=1 OCL_API_BASE_URL=http://localhost:8080 pnpm --filter @ocl/extension exec playwright test e2e/account.spec.ts` |
 | lint-all | `pnpm run format:check && pnpm lint && pnpm typecheck`, and `./mvnw -B validate spotless:check` |
 
 ## 5. Load the unpacked extension
@@ -200,7 +202,12 @@ Paths: run frontend commands in `rp-frontend`, backend commands in `rp-backend/b
 3. **Load unpacked** -> choose `rp-frontend/extension/dist` (or `dist-dev`).
 4. The ID must be **`meifdjhfogjajeieamkoadpeigcaglpp`** (from the public key in
    `extension/config/`). The backend's local CORS allows exactly this origin.
-5. Toolbar icon (pin it via the puzzle icon) -> **Open app** -> side panel shows "Round-trip: ok".
+5. Toolbar icon (pin it via the puzzle icon) -> **Open app** -> the side panel shows Welcome
+   (Sign in / Create account; "Diagnostics" at the bottom shows "Round-trip: ok").
+6. The account screens talk to the backend at `OCL_API_BASE_URL` (build time). `make fe-dev`
+   uses `http://localhost:8080`; a production build (`make fe-build`) points at the placeholder
+   `https://api.optionchain.invalid` unless you set `OCL_API_BASE_URL=http://localhost:8080`.
+   With `make up` + `make be-run` you can sign in as the seed user (section 3.2).
 
 With `make fe-dev` running, edits reload automatically; after a `make fe-build`, click the reload
 arrow on the extension card. More: `extension/README.md`.

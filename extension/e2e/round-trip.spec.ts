@@ -1,7 +1,7 @@
 // Step 2.2 acceptance: the built extension loads, has the stable id, and a typed ping
 // travels side panel -> service worker -> offscreen -> worker -> back with zero
 // console errors in any context.
-import { builtManifest, expect, EXPECTED_ID, test } from './fixtures';
+import { API_ORIGIN, builtManifest, expect, EXPECTED_ID, test } from './fixtures';
 import { SERVICE_WORKER_SCRIPT } from '../src/core/bus/sender';
 import { HiddenContextWatcher } from './hidden-contexts';
 
@@ -15,13 +15,17 @@ test('extension loads with the stable dev id and the expected manifest', ({ exte
     'sidePanel',
     'storage',
   ]);
-  expect(manifest.host_permissions).toEqual(['https://api.kite.trade/*']);
+  // Step 3.8: plus the backend origin the build was configured with (OCL_API_BASE_URL).
+  expect(manifest.host_permissions).toEqual(['https://api.kite.trade/*', `${API_ORIGIN}/*`]);
   // core/bus/sender.ts falls back to this name in offscreen documents (no getManifest there).
   expect(manifest.background.service_worker).toBe(SERVICE_WORKER_SCRIPT);
   expect(manifest.content_scripts).toBeUndefined(); // ADR-008 default
-  expect(manifest.content_security_policy.extension_pages).not.toMatch(
-    /localhost|unsafe-inline|unsafe-eval/,
+  const csp = manifest.content_security_policy.extension_pages;
+  expect(csp).not.toMatch(/unsafe-inline|unsafe-eval|:5173/); // no dev server, no inline code
+  expect(csp).toContain(
+    `connect-src 'self' https://api.kite.trade wss://ws.kite.trade ${API_ORIGIN}`,
   );
+  if (!API_ORIGIN.startsWith('http://localhost')) expect(csp).not.toMatch(/localhost/);
 });
 
 test('typed ping round-trip is rendered in the side panel with zero console errors', async ({
@@ -37,6 +41,7 @@ test('typed ping round-trip is rendered in the side panel with zero console erro
   expect(contexts).toEqual(['sidepanel', 'service-worker', 'offscreen', 'worker']);
 
   // A second ping reuses the existing offscreen document (only one may exist).
+  await page.getByText('Diagnostics').click(); // Step 3.8: the wiring check moved under Diagnostics
   await page.getByRole('button', { name: 'Ping again' }).click();
   await expect(page.getByTestId('ping-status')).toHaveText('ok', { timeout: 15_000 });
 

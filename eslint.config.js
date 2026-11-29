@@ -126,6 +126,7 @@ export default tseslint.config(
       'scripts/**/*.mjs',
       'extension/e2e/**/*.ts',
       'extension/test/**/*.ts',
+      'extension/test/**/*.tsx',
       'packages/*/test/**/*.ts',
       'extension/*.config.ts',
       'vitest.config.ts',

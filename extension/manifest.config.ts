@@ -12,8 +12,28 @@ const devKey = readFileSync(
 const includeKey = process.env['OCL_OMIT_KEY'] !== '1'; // omit only for a Chrome Web Store upload (ADR-021: not planned)
 const kiteContentScript = process.env['OCL_KITE_CONTENT_SCRIPT'] === '1'; // off by default: ADR-008
 
+/**
+ * Backend API base URL (Step 3.8, ADR-038). Build-time: OCL_API_BASE_URL. Defaults: development ->
+ * the local backend; production -> a placeholder under the reserved .invalid TLD (no production
+ * host exists yet - deployment is out of scope). https only, except plain http to localhost.
+ */
+export function resolveApiBaseUrl(mode: string): string {
+  const raw =
+    process.env['OCL_API_BASE_URL'] ??
+    (mode === 'development' ? 'http://localhost:8080' : 'https://api.optionchain.invalid');
+  const url = new URL(raw);
+  const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) {
+    throw new Error(`OCL_API_BASE_URL must be https (or http://localhost): ${raw}`);
+  }
+  if (url.pathname !== '/' || url.search !== '' || url.hash !== '' || url.username !== '') {
+    throw new Error(`OCL_API_BASE_URL must be an origin only: ${raw}`);
+  }
+  return url.origin;
+}
+
 /** Strict CSP for extension pages. Dev adds the local Vite server for HMR (never in production). */
-function extensionPagesCsp(dev: boolean): string {
+function extensionPagesCsp(dev: boolean, apiOrigin: string): string {
   const devScript = dev ? ' http://localhost:5173' : '';
   const devConnect = dev ? ' ws://localhost:5173 http://localhost:5173' : '';
   const devStyle = dev ? " 'unsafe-inline'" : ''; // Vite injects <style> tags in dev only
@@ -25,7 +45,7 @@ function extensionPagesCsp(dev: boolean): string {
     `style-src 'self'${devStyle}`,
     "img-src 'self' data:",
     "font-src 'self'",
-    `connect-src 'self' https://api.kite.trade wss://ws.kite.trade${devConnect}`,
+    `connect-src 'self' https://api.kite.trade wss://ws.kite.trade ${apiOrigin}${devConnect}`,
     "base-uri 'none'",
     "form-action 'none'",
     "frame-ancestors 'none'",
@@ -34,6 +54,7 @@ function extensionPagesCsp(dev: boolean): string {
 
 export default defineManifest((env) => {
   const dev = env.mode === 'development';
+  const apiOrigin = resolveApiBaseUrl(env.mode);
   return {
     manifest_version: 3,
     name: dev ? 'Option Chain Learning Tool (dev)' : 'Option Chain Learning Tool',
@@ -48,6 +69,7 @@ export default defineManifest((env) => {
     permissions: ['sidePanel', 'offscreen', 'storage', 'identity', 'alarms'],
     host_permissions: [
       'https://api.kite.trade/*',
+      `${apiOrigin}/*`, // our backend (account, sync) - PERMISSIONS_JUSTIFICATION
       ...(kiteContentScript ? ['https://kite.zerodha.com/*'] : []),
     ],
     ...(kiteContentScript
@@ -61,6 +83,6 @@ export default defineManifest((env) => {
           ],
         }
       : {}),
-    content_security_policy: { extension_pages: extensionPagesCsp(dev) },
+    content_security_policy: { extension_pages: extensionPagesCsp(dev, apiOrigin) },
   };
 });

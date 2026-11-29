@@ -34,6 +34,8 @@ export function isSensitiveKey(key: string): boolean {
 }
 
 const VALUE_PATTERNS: readonly [RegExp, string][] = [
+  // Our backend's opaque refresh tokens (Step 3.9): rt_ + 43 base64url characters
+  [/\brt_[A-Za-z0-9_-]{43}\b/g, REDACTED],
   // Authorization: Bearer <jwt or opaque token>
   [/\bBearer\s+[^\s"',;]+/gi, `Bearer ${REDACTED}`],
   // Authorization: Basic <base64 user:password>

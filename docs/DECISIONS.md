@@ -1218,3 +1218,64 @@ Decisions:
 8. **Not in this step:** purge jobs for expired tokens / old events / unverified accounts
    (DATA_DESIGN 5.1 retention), per-user 120/min limit on all endpoints (only the new read
    endpoints use it), preferences in the export (sync is a later step).
+
+## ADR-038: Step 3.8 extension account UI and token handling
+
+Status: Accepted (agent, within owner Step 3.8). Date: 2026-11-29.
+
+Context: owner Step 3.8 (apiClient with single-flight refresh, token storage per AUTH_DESIGN 6,
+account screens with React Hook Form + zod, component tests, one Playwright e2e against the real
+backend). Steps 3.6/3.7 of the roadmap were skipped by the owner's numbering; D3/U-6 = no 2FA in
+the first release, so there are no 2FA screens.
+
+Decisions:
+1. **The API client lives in the service worker only.** UI pages send typed `account.*` bus
+   messages (`packages/shared/src/messages/account.ts`, `from: SIDE_PANEL`, `to: SERVICE_WORKER`,
+   password-carrying messages `sensitive: true`). Reason: one place refreshes, so two pages can
+   never present the same refresh token and trip the backend's reuse detection; and tokens never
+   leave the worker (the UI gets user data only).
+2. **Token storage exactly per AUTH_DESIGN 6 / ADR-019:** access token in worker memory and
+   `chrome.storage.session` (`auth.accessToken`, reloaded after a worker restart); refresh token
+   and the non-secret user summary in `chrome.storage.local` (`auth.refreshToken`, `auth.user`). An
+   access token within 30 s of expiry counts as expired (refresh first).
+3. **Single-flight refresh:** concurrent 401s (problem type `unauthorized`) share one
+   `/auth/refresh` promise and each call retries once; a call whose token was already replaced
+   retries without refreshing again. Refresh answered 401/400 -> clean logout (all tokens and the
+   user summary removed) + `SESSION_EXPIRED`; 429/5xx/network keep the tokens. Logout clears locally
+   even if the server call fails (AUTH_DESIGN 6 mitigation 6). After a password change the access
+   token is dropped (token_version bumped), so the kept refresh token fetches a new one.
+4. **Errors:** problem+json -> `AppError` via a slug table (`packages/shared/src/api/problem.ts`);
+   user wording comes from our catalogue, never the server's `detail`; field errors travel as
+   details `field.<n>` = `<field>|<code>` (a key or `name:` containing "password" would be blanked
+   by the redactor) and are shown on the matching form field. New codes: API_UNAVAILABLE,
+   API_UNEXPECTED, NOT_SIGNED_IN, SESSION_EXPIRED, INVALID_CREDENTIALS, EMAIL_NOT_VERIFIED,
+   ACCOUNT_DELETION_PENDING, VALIDATION_FAILED, RATE_LIMITED, LINK_INVALID, EMAIL_UNAVAILABLE,
+   RECENT_AUTH_REQUIRED, CONSENT_OUTDATED, DELETION_NOT_PENDING, NOT_FOUND.
+5. **Validation mirrors the backend** (`packages/shared/src/api/schemas.ts`): email shape + 254,
+   password 12..128 code points after NFKC, "contains the email local part", display name 64 without
+   control characters, link token 43 base64url. The deny-list stays server-side (its result is shown
+   on the field). Responses are zod-validated; a mismatch is API_UNEXPECTED.
+6. **Configuration:** `OCL_API_BASE_URL` at build time feeds the worker (`__OCL_API_BASE_URL__`), the
+   host permission and CSP `connect-src`. Defaults: development `http://localhost:8080`; production
+   `https://api.optionchain.invalid` (placeholder - no production host exists yet). https only,
+   except plain http to localhost. Consent versions: `OCL_TERMS_VERSION` / `OCL_PRIVACY_VERSION`
+   (default the local backend's); a `409 consent-version-outdated` shows the server's current
+   versions and asks the user to accept those.
+7. **Screens** (side panel): Welcome, Register, Verify notice (+ resend with 60 s cooldown), Login,
+   Forgot, Reset (deep link `#/reset?token=...` or a pasted email link - the backend landing page
+   stays the primary path), Cancel deletion (after `403 account-deletion-pending`), Account
+   (profile read-only, change password, change email, sessions with revoke + sign out everywhere,
+   security events with "Load more", data download with password re-confirmation via
+   `/auth/reauth`, delete with password + "DELETE"). Accessibility: visible labels, errors linked
+   with `aria-describedby` and announced (`role=alert`), `aria-invalid`, busy forms disable submit
+   (`aria-busy`). The Step 2.2 ping check moved under a "Diagnostics" disclosure.
+8. **Bus contract typing fix:** `MessageDef` gained a 4th type parameter for `to`, so handler maps
+   keep their payload types (backward compatible; defaults to `BusContext`).
+9. **E2E:** `extension/e2e/account.spec.ts` (skipped unless `OCL_E2E_BACKEND=1`) runs in the new CI
+   job "account e2e" with the backend branch, `docker compose` (MySQL 8.4.11 + Mailpit) and the
+   backend started with profile `local`; locally `make up`, `make be-run`, `make e2e-account`. Only
+   the extension's own contexts must have a clean console (the backend landing page's automatic
+   `/favicon.ico` request is answered 401 by the API chain - harmless, noted for a later backend
+   step).
+10. **Not in this step:** editing the display name (needs the approved `PATCH /me`, not built yet),
+    `GET /legal/versions` (approved, not built), Google sign-in / 2FA (U-6), popup account status.

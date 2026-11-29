@@ -27,6 +27,7 @@ id), `scripting`, `webRequest`, `cookies` (A2: never read Kite web-session data)
 | Host pattern | Why | Notes |
 |---|---|---|
 | `https://api.kite.trade/*` | Official Kite Connect REST API: session token exchange, profile, instruments, quotes, historical (KITE_INTEGRATION_DESIGN 5.1; EXTERNAL_FACTS A, verified). | Lets the service worker / offscreen document call the API. Whether Kite also sends CORS headers is open (O-6); the host permission is the safe default. |
+| `<OCL_API_BASE_URL>/*` (our backend; local builds `http://localhost:8080/*`, production placeholder `https://api.optionchain.invalid/*` until a host exists) | Step 3.8: the service worker calls our own account API (login, refresh, sessions, export, delete - AUTH_DESIGN 7). Build-time value; https only, plain http only for localhost (`manifest.config.ts` refuses anything else). | Only account data travels here - never Kite/Gemini keys, tokens or market data (A1). The backend's CORS also allows exactly the extension origin. |
 | `https://kite.zerodha.com/*` | **Only when built with `OCL_KITE_CONTENT_SCRIPT=1`.** Needed by the (empty) content script. | **Off by default** - ADR-008 (owner) says no Kite-page content script in the first release. The Kite login page and offsite basket do not need a host permission (they are opened as normal windows). |
 
 The Kite WebSocket (`wss://ws.kite.trade`) needs no host permission; it is
@@ -56,7 +57,7 @@ base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 | `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'` | Remove plugin, base-tag and framing attack surfaces. |
 | `worker-src 'self'` | Web Workers only from the extension package. |
 | `style-src 'self'` | Bundled CSS only (React's style property updates are not blocked). |
-| `connect-src` | The extension itself plus the official Kite REST and WebSocket origins; more origins are added with the backend and AI steps. |
+| `connect-src` | The extension itself, the official Kite REST and WebSocket origins, and (Step 3.8) the backend API origin from `OCL_API_BASE_URL`. The AI step adds Google's API origin. |
 | `form-action 'none'` | No forms submit anywhere (the order hand-off form was dropped, ADR-022). |
 
 Development builds (`pnpm dev`) add `http://localhost:5173` to `script-src`,

@@ -8,6 +8,10 @@ import {
   PingReply,
   PingRequest,
 } from '@ocl/shared';
+import { accountMessages, createLogger } from '@ocl/shared';
+import { createAccountHandlers, createApiClient, createTokenStore } from '../core/api';
+import { chromeRuntime, createBusServer } from '../core/bus';
+import { chromeStorageAreas, createTypedStorage } from '../core/storage/chromeStorage';
 import { isFromPage } from '../shared/sender';
 import { withTimeout } from '../shared/withTimeout';
 
@@ -106,4 +110,30 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
     } satisfies PingReply);
   });
   return true; // keep the channel open for the async reply
+});
+
+// ---------------------------------------------------------------- account (Step 3.8)
+// The worker owns the backend API client and the tokens (AUTH_DESIGN 6): UI pages send typed
+// account.* bus messages; tokens never leave this context.
+const logger = createLogger({ scope: 'sw' });
+const tokens = createTokenStore(createTypedStorage(chromeStorageAreas(), logger.child('storage')));
+const api = createApiClient({
+  baseUrl: __OCL_API_BASE_URL__,
+  tokens,
+  logger: logger.child('api'),
+  onSessionEnded: () => {
+    logger.info('session ended; signed out locally');
+  },
+});
+createBusServer({
+  registry: accountMessages,
+  self: 'SERVICE_WORKER',
+  runtime: chromeRuntime(),
+  handlers: createAccountHandlers({
+    api,
+    tokens,
+    logger: logger.child('account'),
+    userAgent: navigator.userAgent,
+  }),
+  logger: logger.child('bus'),
 });

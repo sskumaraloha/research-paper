@@ -7,6 +7,11 @@ import { chromium, test as base, type BrowserContext, type ConsoleMessage } from
 const here = dirname(fileURLToPath(import.meta.url));
 export const DIST = join(here, '..', process.env['OCL_E2E_DIST'] ?? 'dist');
 
+/** Backend origin the tested build points at (same default as manifest.config.ts production). */
+export const API_ORIGIN = new URL(
+  process.env['OCL_API_BASE_URL'] ?? 'https://api.optionchain.invalid',
+).origin;
+
 /** Extension id expected from the dev public key (manifest "key"). */
 export const EXPECTED_ID = 'meifdjhfogjajeieamkoadpeigcaglpp';
 

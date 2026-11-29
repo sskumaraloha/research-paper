@@ -45,6 +45,22 @@ Cut-off for "at least two weeks old": released on or before 2026-11-15.
 Runtime: Node.js 22.23.5 (`.nvmrc`; engines `>=22.13.0 <23`). U-3: Node 22
 leaves maintenance in 2027 - moving to the current LTS line is a later decision.
 
+## Frontend branch - Step 3.8 (account UI and token handling)
+
+Cut-off for "at least two weeks old": released on or before 2026-11-15.
+
+| Name | Version | Where | Purpose | Licence | Alternatives considered |
+|---|---|---|---|---|---|
+| react-hook-form | 7.92.0 (2026-11-11) | `extension` dependency | Form state for the account screens (owner's Step 3.8), uncontrolled inputs, built-in focus of the first invalid field | MIT | Formik (heavier, controlled), hand-written state |
+| @hookform/resolvers | 7.0.6 (2026-11-11) | `extension` dependency | `zodResolver`: the same zod rules as the bus/API contracts validate the forms | MIT | 7.0.9 too new (2026-11-24); own resolver |
+| @testing-library/react | 16.3.3 (2026-08-27) | `extension` devDependency | Component tests by role/label (accessibility-first queries) | MIT | Enzyme (unmaintained) |
+| @testing-library/dom | 10.4.2 (2026-09-13) | `extension` devDependency | Required peer of @testing-library/react | MIT | - |
+| @testing-library/user-event | 14.6.10 (2026-11-12) | `extension` devDependency | Realistic typing/clicking in component tests | MIT | 14.6.13 too new (2026-11-18); fireEvent only |
+| jsdom | 31.0.1 (2026-11-13) | `extension` devDependency | DOM for `*.test.tsx` (opt-in per file: `// @vitest-environment jsdom`); Node `^22.22.2` OK | MIT | happy-dom (fewer a11y/ARIA details); Vitest browser mode |
+
+Not added: `@testing-library/jest-dom` (the six DOM matchers the tests need are in
+`extension/test/sidepanel/domMatchers.ts`).
+
 ## Backend branch (Maven)
 
 | Name | Version | Purpose | Licence | Alternatives considered | Added |

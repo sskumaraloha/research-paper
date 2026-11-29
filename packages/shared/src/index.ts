@@ -4,3 +4,6 @@ export * from './errors/appError';
 export * from './logger/redact';
 export * from './logger/logger';
 export * from './bus/contract';
+export * from './api/schemas';
+export * from './api/problem';
+export * from './messages/account';

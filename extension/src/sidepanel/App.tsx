@@ -1,19 +1,37 @@
-// Side panel = the main app (FRONTEND_DESIGN 1). Step 2.2 only proves the wiring.
-import { useEffect } from 'react';
+// Side panel = the main app (FRONTEND_DESIGN 1). Step 3.8: account flow; the Step 2.2 wiring
+// check stays available under "Diagnostics" (the round-trip e2e uses it).
+import { useEffect, useMemo, useState } from 'react';
 import { usePing } from '../shared/usePing';
+import { AccountApiProvider, busAccountRequest } from './account/accountApi';
+import { AccountApp } from './account/AccountApp';
 
 export function App(): React.JSX.Element {
+  const request = useMemo(busAccountRequest, []);
+  // Step 3.9 (F6): read the deep link once, then remove the token from the address/history.
+  const [initialHash] = useState(() => {
+    const hash = window.location.hash;
+    if (hash !== '') history.replaceState(null, '', window.location.pathname);
+    return hash;
+  });
+  return (
+    <main>
+      <h1>Option Chain Learning Tool</h1>
+      <AccountApiProvider value={request}>
+        <AccountApp initialHash={initialHash} />
+      </AccountApiProvider>
+      <Diagnostics />
+    </main>
+  );
+}
+
+function Diagnostics(): React.JSX.Element {
   const { state, ping } = usePing();
   useEffect(() => {
     ping();
   }, [ping]);
-
   return (
-    <main>
-      <h1>Option Chain Learning Tool</h1>
-      <p className="muted">
-        Skeleton (Step 2.2): checks that every part of the extension can talk to the others.
-      </p>
+    <details className="diagnostics">
+      <summary>Diagnostics</summary>
       <p>
         Round-trip:{' '}
         <strong
@@ -50,6 +68,6 @@ export function App(): React.JSX.Element {
       <button type="button" onClick={ping} disabled={state.status === 'pending'}>
         Ping again
       </button>
-    </main>
+    </details>
   );
 }

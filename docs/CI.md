@@ -8,7 +8,7 @@ the owner confirms it. No job deploys anything.
 
 | Workflow | Runs on | Jobs (order) | Local equivalent |
 |---|---|---|---|
-| `frontend.yml` | push / PR to `frontend`, manual | **check**: `pnpm install --frozen-lockfile` -> `pnpm run format:check` -> `pnpm lint` -> `pnpm typecheck` -> `pnpm test`; **build** (after check): `pnpm --filter @ocl/extension build` -> `... scan`; **audit**: `node scripts/audit-js.mjs` | `make lint-all`, `make fe-test`, `make fe-build`, `node scripts/audit-js.mjs` |
+| `frontend.yml` | push / PR to `frontend`, manual | **check**: `pnpm install --frozen-lockfile` -> `pnpm run format:check` -> `pnpm lint` -> `pnpm typecheck` -> `pnpm test`; **build** (after check): `pnpm --filter @ocl/extension build` -> `... scan`; **audit**: `node scripts/audit-js.mjs`; **e2e-account** (after check, Step 3.8): checks out the `backend` branch too, `docker compose up` (MySQL 8.4.11 + Mailpit), backend with profile `local`, extension built with `OCL_API_BASE_URL=http://localhost:8080`, Playwright `e2e/account.spec.ts` | `make lint-all`, `make fe-test`, `make fe-build`, `node scripts/audit-js.mjs`, `make up` + `make be-run` + `make e2e-account` |
 | `backend.yml` | push / PR to `backend`, manual | **verify**: `scripts/check-migrations.sh <base>` (merged migrations unchanged, B3; added Step 2.7), then `./mvnw -B verify` (unit, web slice, Spotless, Enforcer, Testcontainers ITs); **dependency-check**: `./mvnw -B -DskipTests dependency-check:check` | `make be-test`, same Maven command |
 | `secret-scan.yml` | push / PR to `frontend` or `backend`, manual | **gitleaks**: pinned 8.30.1 via `scripts/install-gitleaks.sh`; `gitleaks git --log-opts=HEAD` (this branch's history) + `gitleaks dir` | same commands |
 
@@ -82,6 +82,8 @@ without Docker only, LOCAL_SETUP 6).
 
 - Frontend branch pushes run `frontend.yml` + `secret-scan.yml`; backend branch pushes run
   `backend.yml` + `secret-scan.yml` (branch filters). Workflow files are shared so they stay identical.
-- Not in CI yet (later steps per TEST_STRATEGY 6): Playwright e2e, coverage gates, OpenAPI lint /
+- The account e2e (Step 3.8) runs on frontend pushes against the backend branch's current state,
+  so a backend change can break a frontend run - the job log shows the backend log on failure.
+- Not in CI yet (later steps per TEST_STRATEGY 6): the other Playwright e2e tests, coverage gates, OpenAPI lint /
   springdoc diff, jar-content scan, manifest-vs-permissions check. (The migration-edit check was
   added in Step 2.7.)

@@ -58,6 +58,46 @@ const CATALOGUE = {
     userMessage: 'Saved keys are damaged or were changed outside the extension. Reset the vault.',
     retryable: false,
   },
+  // Backend API (Step 3.8): problem+json types mapped in api/problem.ts.
+  API_UNAVAILABLE: {
+    userMessage: 'Could not reach the account server. Check your connection and try again.',
+    retryable: true,
+  },
+  API_UNEXPECTED: {
+    userMessage: 'The account server sent an unexpected answer. Please try again later.',
+    retryable: true,
+  },
+  NOT_SIGNED_IN: { userMessage: 'Please sign in first.', retryable: false },
+  SESSION_EXPIRED: {
+    userMessage: 'Your session has ended. Please sign in again.',
+    retryable: false,
+  },
+  INVALID_CREDENTIALS: { userMessage: 'Email or password is incorrect.', retryable: true },
+  EMAIL_NOT_VERIFIED: {
+    userMessage: 'Confirm your email address first. You can request a new link.',
+    retryable: false,
+  },
+  ACCOUNT_DELETION_PENDING: {
+    userMessage: 'This account is scheduled for deletion. You can cancel the deletion.',
+    retryable: false,
+  },
+  VALIDATION_FAILED: { userMessage: 'Please check the highlighted fields.', retryable: false },
+  RATE_LIMITED: { userMessage: 'Too many attempts. Please wait and try again.', retryable: true },
+  LINK_INVALID: {
+    userMessage: 'This link is invalid or has expired. Request a new one.',
+    retryable: false,
+  },
+  EMAIL_UNAVAILABLE: { userMessage: 'This email address is not available.', retryable: false },
+  RECENT_AUTH_REQUIRED: {
+    userMessage: 'Please confirm your password to continue.',
+    retryable: false,
+  },
+  CONSENT_OUTDATED: {
+    userMessage: 'The terms or privacy notice changed. Please review and accept them again.',
+    retryable: false,
+  },
+  DELETION_NOT_PENDING: { userMessage: 'No account deletion is pending.', retryable: false },
+  NOT_FOUND: { userMessage: 'This item no longer exists.', retryable: false },
 } as const satisfies Record<string, { userMessage: string; retryable: boolean }>;
 
 export const APP_ERROR_CODES = Object.keys(CATALOGUE) as (keyof typeof CATALOGUE)[];

@@ -6,7 +6,7 @@ import { dirname, resolve } from 'node:path';
 import { crx } from '@crxjs/vite-plugin';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
-import manifest from './manifest.config.ts';
+import manifest, { resolveApiBaseUrl } from './manifest.config.ts';
 
 const DEV_PORT = 5173;
 const DEV_OUT = 'dist-dev';
@@ -43,6 +43,15 @@ function devOffscreenLoader(): Plugin {
 
 export default defineConfig(({ mode }) => ({
   plugins: [react(), crx({ manifest }), devOffscreenLoader()],
+  define: {
+    __OCL_API_BASE_URL__: JSON.stringify(resolveApiBaseUrl(mode)),
+    // Consent versions shown at registration; the backend's 409 consent-version-outdated carries
+    // the current ones, and the Register screen then asks the user to accept those instead.
+    __OCL_TERMS_VERSION__: JSON.stringify(process.env['OCL_TERMS_VERSION'] ?? 'local-terms-v1'),
+    __OCL_PRIVACY_VERSION__: JSON.stringify(
+      process.env['OCL_PRIVACY_VERSION'] ?? 'local-privacy-v1',
+    ),
+  },
   build: {
     outDir: mode === 'development' ? DEV_OUT : 'dist',
     emptyOutDir: true,

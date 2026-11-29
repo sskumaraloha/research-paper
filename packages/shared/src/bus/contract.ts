@@ -49,6 +49,7 @@ export interface MessageDef<
   TType extends string = string,
   TPayload extends z.ZodType = z.ZodType,
   TResponse extends z.ZodType = z.ZodType,
+  TTo extends BusContext = BusContext,
 > {
   readonly type: TType;
   /** Use z.strictObject so unknown keys are rejected (F1). */
@@ -57,7 +58,7 @@ export interface MessageDef<
   /** Contexts allowed to send this message (checked by the receiver). */
   readonly from: readonly BusContext[];
   /** The single context that answers it. */
-  readonly to: BusContext;
+  readonly to: TTo;
   readonly timeoutMs: number;
   /** Payload/response contain secrets: never logged, not even redacted. */
   readonly sensitive: boolean;
@@ -71,9 +72,12 @@ export type PayloadOut<D extends AnyMessageDef> = z.output<D['payload']>;
 export type ResponseIn<D extends AnyMessageDef> = z.input<D['response']>;
 export type ResponseOut<D extends AnyMessageDef> = z.output<D['response']>;
 
-export function defineMessage<T extends string, P extends z.ZodType, R extends z.ZodType>(
-  def: MessageDef<T, P, R>,
-): MessageDef<T, P, R> {
+export function defineMessage<
+  T extends string,
+  P extends z.ZodType,
+  R extends z.ZodType,
+  To extends BusContext = BusContext,
+>(def: MessageDef<T, P, R, To>): MessageDef<T, P, R, To> {
   if (!MessageTypeName.safeParse(def.type).success) {
     throw new Error(`Invalid message type name: ${def.type}`);
   }

@@ -905,6 +905,8 @@ placement).
 | Classification | Confirmed requirement |
 
 ### UI-11 Open Kite's own order window
+
+> **Removed from scope 2026-11-29 by the owner (ADR-022).** Traceability row kept, marked Dropped.
 | Field | Detail |
 |---|---|
 | Description | Buy/Sell buttons open Kite's official order window pre-filled; the user confirms there. |
@@ -1407,7 +1409,7 @@ Step 1.8 (2026-11-29): the **Test** column now lists the **planned** test IDs fr
 | UI-08 | Missing | Missing | Missing | Missing | Planned: T-UI-08-{FC,FE} | Missing |
 | UI-09 | Missing | Missing | Missing | Missing | Planned: T-UI-09-{FC,FE,RV} | Missing |
 | UI-10 | Missing | Missing | Missing | Missing | Planned: T-UI-10-{FC} | Missing |
-| UI-11 | Missing | Missing | Missing | Missing | Planned: T-UI-11-{FU,FC,FE} | Missing |
+| UI-11 | Dropped (ADR-022) | Dropped | Dropped | Dropped | Dropped | Dropped |
 | AI-01 | Missing | Missing | Missing | Missing | Planned: T-AI-01-{FU,FC,FE} | Missing |
 | AI-02 | Missing | Missing | Missing | Missing | Planned: T-AI-02-{FU,FE} | Missing |
 | AI-03 | Missing | Missing | Missing | Missing | Planned: T-AI-03-{FU,FE} | Missing |

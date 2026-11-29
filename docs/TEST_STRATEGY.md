@@ -96,7 +96,10 @@ its name or a tag, so CI reports can be traced back.
 | Oversized bodies | 413 / 400 |
 | Log redaction | Passwords, tokens, codes never appear in captured log output |
 
-### 2.6 Load (BL) - ADR-020 (proposed: Gatling)
+### 2.6 Load (BL) - **manual by the owner** (ADR-020 rejected 2026-11-29)
+
+The owner runs load tests manually; the pass criteria below are the checklist. No load-test tool is added and no CI job runs BL.
+
 - Scenarios: login (valid + invalid mix), refresh rotation, register + verify,
   `/me`. Target environment: docker-compose stack on the CI runner or a staging
   host (U-11).
@@ -291,7 +294,7 @@ Generated from one mapping (also written into REQUIREMENT_ANALYSIS section 10).
 | UI-08 | T-UI-08-FC, T-UI-08-FE | state precedence, per-screen matrix |
 | UI-09 | T-UI-09-FC, T-UI-09-FE, T-UI-09-RV | axe, keyboard walkthrough |
 | UI-10 | T-UI-10-FC | tokens light/dark, contrast |
-| UI-11 | T-UI-11-FU, T-UI-11-FC, T-UI-11-FE | basket payload, no order endpoint, click-only submit |
+| UI-11 | — (dropped, ADR-022) | removed from scope |
 | AI-01 | T-AI-01-FU, T-AI-01-FC, T-AI-01-FE | opt-in timestamp, key validation |
 | AI-02 | T-AI-02-FU, T-AI-02-FE | context allowed fields, streaming |
 | AI-03 | T-AI-03-FU, T-AI-03-FE | metric enum, static fallback |

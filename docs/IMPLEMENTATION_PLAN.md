@@ -39,7 +39,7 @@ backend/                                         package.json (npm workspaces), 
                                                    scripts/scan-bundle.mjs
 ```
 
-`<basePkg>` = Java base package, to be confirmed by the owner (O-1) `[TA]`.
+`<basePkg>` = `com.theuns.optionchain` (owner confirmed 2026-11-29, U-37).
 
 ## 1. Foundation steps not covered by the owner's Phase 1 (approval needed - O-2)
 
@@ -78,7 +78,7 @@ that first needs them. **Proposed numbering: 2.0a-c (backend) and 4.0a-d
 | 3.3 Sessions | 1 `GET /account/sessions` (families), `DELETE /{id}` (404 for others'); 2 security events list with keyset cursor | 2.4, 2.5 | `account/sessions/**`, `account/events/**` |
 | 3.4 Export + deletion | 1 `V10__create_deletion_requests.sql`; 2 export assembler (no secrets) + recent-auth check; 3 delete IMMEDIATE / GRACE_PERIOD (config, D4/U-8) + scheduler; 4 `/auth/cancel-deletion` (if approved); 5 purge jobs (DATA_DESIGN 5.1); 6 `CascadeDeleteTest` | 3.1-3.3 | `account/export/**`, `account/deletion/**`, `account/retention/**` |
 | 3.5 Sync endpoints | 1 `V8__create_user_preferences.sql` (+ JSON_SCHEMA_VALID check if approved); 2 `/account/preferences` GET/PUT/DELETE with version; 3 `V9__create_alert_rules.sql` + `/account/alert-rules` (after U-31); 4 `/account/consents` | 2.4 | `sync/**`, `V8__*.sql`, `V9__*.sql` |
-| 3.6 TOTP + Google (only if U-6) | 1 `V6__create_mfa_tables.sql`, AES-GCM secret store (`TOTP_KEYS`); 2 setup/confirm/disable, recovery codes (U-33); 3 MFA challenge in login + `/auth/mfa/verify`; 4 `V7__create_user_identities.sql`, Google ID-token verifier (verify U-29 facts first), `/auth/google`, link/unlink | 2.4 | `auth/mfa/**`, `auth/google/**`, `V6__*.sql`, `V7__*.sql` |
+| 3.6 TOTP + Google (**deferred - U-6: later**) | 1 `V6__create_mfa_tables.sql`, AES-GCM secret store (`TOTP_KEYS`); 2 setup/confirm/disable, recovery codes (U-33); 3 MFA challenge in login + `/auth/mfa/verify`; 4 `V7__create_user_identities.sql`, Google ID-token verifier (verify U-29 facts first), `/auth/google`, link/unlink | 2.4 | `auth/mfa/**`, `auth/google/**`, `V6__*.sql`, `V7__*.sql` |
 
 ## 4. Phase 4 - Kite connection (frontend branch)
 
@@ -127,7 +127,8 @@ that first needs them. **Proposed numbering: 2.0a-c (backend) and 4.0a-d
 | 8.2 Chain table | 1 tick store keyed by token; 2 cell components with selector subscriptions; 3 ATM/ITM/spot line/OI bars/badges/freshness/flash; 4 sticky + virtualisation > 60 rows; 5 grid keyboard nav; 6 render-count test | 5.4, 8.1 | `sidepanel/features/chain/table/**` |
 | 8.3 Analytics cards | 1 PCR, max pain, S/R, stance cards with reasons + disclaimer; 2 glossary/static explainers | 6.5, 7.1 | `sidepanel/features/analytics/**` |
 | 8.4 Charts | 1 visx charts (ADR-013): OI by strike, OI change, PCR/max pain over day, payout curve; 2 table alternatives | 6.4, 8.3 | `sidepanel/features/charts/**` |
-| 8.5 Kite order window | 1 paste offsite page first (O-5); 2 `order.handoff.create/get`; 3 `order-handoff.html` form POST on click; 4 post-redirect behaviour test (O-8) | 8.2 | `handoff/**`, `background/handoff/**` |
+| ~~8.5 Kite order window~~ | **Removed (ADR-022).** | - | - |
+| (was 8.5) | 1 paste offsite page first (O-5); 2 `order.handoff.create/get`; 3 `order-handoff.html` form POST on click; 4 post-redirect behaviour test (O-8) | 8.2 | `handoff/**`, `background/handoff/**` |
 
 ## 9. Phase 9 - Settings and account integration (frontend branch)
 
@@ -142,7 +143,7 @@ that first needs them. **Proposed numbering: 2.0a-c (backend) and 4.0a-d
 
 | Step | Ordered tasks | Depends on | Files / modules |
 |---|---|---|---|
-| 10.1 Key + client | 1 **D6 decision**; 2 enable flow + free-tier opt-in (AI 3); 3 `vault.setGeminiKey`, `models.get` validation; 4 SSE client in side panel + offscreen fallback; 5 Chrome CORS confirmation (AI O-2) | 4.1, 9.1, **D6** | `sidepanel/features/ai/client/**`, `offscreen/ai/**` |
+| 10.1 Key + client | 0 **AI_DESIGN revision for ADR-023 (recommend mode) approved**; 1 D6 resolved (free tier allowed); 2 enable flow + free-tier opt-in (AI 3); 3 `vault.setGeminiKey`, `models.get` validation; 4 SSE client in side panel + offscreen fallback; 5 Chrome CORS confirmation (AI O-2) | 4.1, 9.1, **D6** | `sidepanel/features/ai/client/**`, `offscreen/ai/**` |
 | 10.2 Guardrails | 1 prompt files v1 + manifest hashes; 2 guard patterns + modes (**D8**); 3 sanitised markdown renderer; 4 adversarial suite | 10.1, **D7/D8** | `extension/src/ai/prompts/v1/**`, `sidepanel/features/ai/guard/**` |
 | 10.3 Features | 1 context builder (schema + truncation); 2 explain chain / metric / what changed / Q&A; 3 history store | 10.2, 6.5 | `workers/analytics/aiContext.ts`, `sidepanel/features/ai/**` |
 | 10.4 Caps + kill switch | 1 usage meter; 2 cooldown; 3 kill switch layers | 10.1 | `sidepanel/features/ai/usage/**` |
@@ -170,7 +171,7 @@ that first needs them. **Proposed numbering: 2.0a-c (backend) and 4.0a-d
 | 14.2 Backups | 1 encrypted backups; 2 restore drill incl. re-applying deletions | 14.1, U-8 | ops runbook |
 | 14.3 Release pipeline | 1 tagged build, store zip, hash; 2 protected environment | 4.0d, 13.x | `.github/workflows/release.yml` |
 | 14.4 Private beta | 1 unlisted build with owner's account; 2 issue triage | 14.1-14.3 | - |
-| 14.5 Store submission | 1 **explicit owner approval** + D7 | 14.4 | store listing |
+| 14.5 Personal install | **Changed by ADR-021 (personal use only):** packaged/unlisted or load-unpacked build for the owner; no public store listing | 14.4 | install guide |
 
 ## 13. Critical path and parallel tracks
 

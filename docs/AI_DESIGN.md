@@ -15,6 +15,8 @@ Tags: `[TA]` technical assumption, `[UBD]` unresolved business decision,
 
 Note: the owner's pack went from Step 1.4 to 1.6; Step 1.5 has not been given.
 
+> **2026-11-29: CLAUDE.md A4 changed (ADR-023).** The "never recommend" rules below apply to **explain mode**. An opt-in **recommend mode** (strike/trade suggestions with label, dataAsOf, assumptions, max loss) must be designed before Phase 10 - this document is to be revised in a dedicated step.
+
 ## 0. Facts used and checks made in this step
 
 All EF-C rows were checked 2026-11-28 (not stale). New checks on 2026-11-29:
@@ -103,7 +105,7 @@ file supplies defaults. **No model id, endpoint or limit appears in code.**
   "cooldown": { "failuresBeforeCooldown": 3, "windowSeconds": 120,
                 "cooldownSeconds": [60, 300, 900] },                     // [TA]
   "guard": {
-    "mode": "block",                              // "warn" | "block" - per D8 (not provided) [UBD]; block until decided
+    "mode": "warn",                               // "warn" | "block" - D8 resolved 2026-11-29 (owner): warn
     "patternsFile": "ai-guard.v1.json"
   },
   "history": { "retentionDays": 7 },              // ai_history store (DATA_DESIGN 3.7)
@@ -552,7 +554,7 @@ the relevant static explainer.
 ```
 
 - **Mode per D8** (`guard.mode`): **D8 has not been provided to the agent**
-  (Part F). Both modes are built; default **`block`** until D8 decides `[UBD]`:
+  (Part F). Both modes are built; **D8 resolved 2026-11-29 (owner): default `warn`**:
   - `block`: on a match, stop the stream (abort), replace the whole answer
     with: "This answer was hidden because it looked like trading advice or a
     prediction. This tool only explains data for learning." + the static

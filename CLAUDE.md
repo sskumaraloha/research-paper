@@ -31,8 +31,15 @@ A2. Market data comes ONLY from the official Kite Connect API (REST +
     endpoints.
 A3. The product NEVER places, modifies or cancels an order. Buy/Sell may
     only open Kite's own order window where the user confirms manually.
-A4. All signals/outputs are educational. No buy/sell recommendations, no
-    guaranteed predictions, in UI text or AI output.
+A4. Rule-based signals/outputs (analytics, stance, UI text) are
+    descriptive and educational: no buy/sell recommendations there.
+    Exception (owner, ADR-023; personal use only, ADR-021): the AI may
+    suggest strikes/trades ONLY when the user has switched on "AI
+    recommendations". Each suggestion must be labelled "AI suggestion -
+    may be wrong, not guaranteed", show the data time (dataAsOf), state
+    its assumptions and the risk (max loss where computable), and never
+    present a prediction as certain. No guaranteed predictions anywhere.
+    The product still never places orders (A3).
 A5. Never hardcode: lot sizes, strike gaps, tick sizes, expiry dates,
     index list, Nifty 50 constituents, holidays, trading hours, rate
     limits, Gemini model names, Kite prices. These come from the

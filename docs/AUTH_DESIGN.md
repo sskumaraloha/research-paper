@@ -67,6 +67,10 @@ app:
 
 ## 1. Data model (MySQL 8.4, Flyway)
 
+> **Superseded by docs/DATA_DESIGN.md section 1 (Step 1.3, 2026-11-29)** for table
+> names, column types and indexes; differences listed in DATA_DESIGN 1.17.
+> Flows and endpoints in this document are unchanged.
+
 BIGINT internal keys, UUIDv7 `public_id BINARY(16)` only where an id leaves the
 backend (ADR-016). All times `DATETIME(6)` UTC. utf8mb4.
 

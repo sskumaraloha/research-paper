@@ -1,7 +1,7 @@
 # Development Progress
 
 Single source of truth for step status. Read before every step, update after
-(CLAUDE.md rule W3). Last updated: 2026-11-28 (Step 1.2).
+(CLAUDE.md rule W3). Last updated: 2026-11-29 (Step 1.4).
 
 ## Completed steps
 
@@ -13,11 +13,15 @@ Single source of truth for step status. Read before every step, update after
 | 0.4 | Security and compliance analysis | Completed | 2026-11-28 | SECURITY_ANALYSIS.md (STRIDE, 74 threats, all with mitigations) + COMPLIANCE_ANALYSIS.md (7 areas). Open decisions D6, D7, U-18..U-23. Committed 6d401ff (frontend) / 2d4c666 (backend). |
 | 0.5 | Gap analysis and roadmap | Completed | 2026-11-28 | GAP_ANALYSIS.md (28 gaps) + DEVELOPMENT_ROADMAP.md (Phases 0-14, agent-proposed). Roadmap approved 2026-11-28 (owner-delegated). |
 | 1.1 | System architecture and ADRs (owner's pack) | Completed | 2026-11-28 | SYSTEM_DESIGN.md (component diagram with trust boundaries + A1, 3 sequence diagrams, context explanations) + ADR-009..018 in DECISIONS.md. Committed d8b1f0b / ddbdb9c. |
-| 1.2 | Authentication and account design (owner's pack) | Completed | 2026-11-28 | AUTH_DESIGN.md: config, data model, 9 flows, 24 endpoints (17 from the owner list + 7 for MFA/Google/email confirm; reauth proposed), token design + rotation, extension storage + residual risk, Google, TOTP, deletion/export, CORS/CSRF, rate limits, 7 sequence diagrams. ADR-019. Not committed yet. |
+| 1.2 | Authentication and account design (owner's pack) | Completed | 2026-11-28 | AUTH_DESIGN.md: config, data model, 9 flows, 24 endpoints (17 from the owner list + 7 for MFA/Google/email confirm; reauth proposed), token design + rotation, extension storage + residual risk, Google, TOTP, deletion/export, CORS/CSRF, rate limits, 7 sequence diagrams. ADR-019. Committed d3a1ec0 (frontend) / daea848 (backend). |
+| 1.3 | Data design (owner's pack) | Completed | 2026-11-29 | DATA_DESIGN.md: MySQL DDL for 13 tables (owner's 13 minus journal_entries per ADR-006, plus mfa_challenges), collation decision, A1 schema checklist + guard test, Flyway strategy, IndexedDB v1 (6 stores, migrations, quota, retention job), chrome.storage map, retention/deletion rules, 77/77 requirements mapped. AUTH_DESIGN section 1 superseded. Committed and pushed 2026-11-29 together with Step 1.4 (commit 'docs: Steps 1.3 data design and 1.4 Kite integration design'). |
+| 1.4 | Kite Connect integration design (owner's pack) | Completed | 2026-11-29 | KITE_INTEGRATION_DESIGN.md: onboarding (plan price in config), redirect fallback F1/F2 (D13), vault (AES-GCM 256, PBKDF2 600k per OWASP), login + token exchange in extension, state machine + daily expiry, 11 Kite calls K1-K11 with endpoint/limit/errors/handling, rate-limit config, error mapping, WebSocket (parser, watchdog, reconnect, limit guard), offsite basket, market-hours matrix. 14 open items. Committed and pushed 2026-11-29 together with Step 1.3. |
 
 ## Current step
 
-Step 1.2 done (owner's pack). Waiting for owner review and the next step (W1). Not committed yet.
+Steps 1.3 and 1.4 done (owner's pack) and pushed to frontend and backend. Waiting for the next step (W1).
+
+Note: the owner's pack numbering differs from DEVELOPMENT_ROADMAP.md (roadmap 1.3 = message bus/logger/storage wrappers; owner's 1.3 = data design). Owner's pack is followed; roadmap to be re-aligned when the pack's step list is shared (U-26).
 
 ## Pending steps
 
@@ -95,6 +99,13 @@ None (no code yet).
 | 2026-11-28 | Roadmap (DEVELOPMENT_ROADMAP.md) approved; commit and push Step 0.5 | Owner (delegated to agent) | G-19, B-1 |
 | 2026-11-28 | Kite redirect test: owner does a quick console check now, full login test at Step 4.2 | Agent recommendation | B-4 |
 | 2026-11-28 | Backend token storage in extension: access in memory + storage.session, refresh in storage.local (ADR-019) | Owner (Step 1.2) | ADR-019 |
+| 2026-11-29 | `journal_entries` from the Step 1.3 list NOT created in MySQL because of ADR-006 (owner); journal in IndexedDB | Agent (follows ADR-006) | U-30 |
+| 2026-11-29 | Commit and push Steps 1.3 and 1.4 docs to frontend and backend | Owner | - |
+| 2026-11-29 | Vault PBKDF2-SHA-256 default and floor 600,000 iterations (OWASP cheat sheet) | Agent (Step 1.4) | KITE_INTEGRATION_DESIGN 2.2 |
+| 2026-11-29 | Kite login via launchWebAuthFlow from the side panel; token exchange in service worker; access_token in storage.session only by default | Agent (Step 1.4) | KITE_INTEGRATION_DESIGN 3 |
+| 2026-11-29 | Order window = offsite basket form POST from a bundled extension page on user click; Publisher JS rejected (remote code) | Agent (Step 1.4) | KITE_INTEGRATION_DESIGN 7 |
+| 2026-11-29 | Email uniqueness via `email_normalized` column with `utf8mb4_0900_bin` (Java-normalised) | Agent (Step 1.3) | DATA_DESIGN 1.3 |
+| 2026-11-29 | Token hashes stored as `CHAR(64)` ascii hex (owner's spec) replacing BINARY(32) from AUTH_DESIGN | Owner (Step 1.3) | DATA_DESIGN 1.17 |
 | 2026-11-28 | Stack + library ADRs: ADR-009 React 18/Vite/TS, ADR-010 Java 21/Boot 3.5/MySQL 8.4/Maven, ADR-011 CRXJS, ADR-012 zustand + TanStack Query, ADR-013 visx, ADR-014 idb, ADR-015 Spring resource server (Nimbus), ADR-016 BIGINT PK + UUIDv7 public_id, ADR-017 SMTP + Mailpit (provider proposed), ADR-018 Bucket4j in-process | Agent (Step 1.1) | DECISIONS.md |
 
 Formal ADRs go in docs/DECISIONS.md.
@@ -143,6 +154,11 @@ Formal ADRs go in docs/DECISIONS.md.
 | U-27 | Approve extra endpoint POST /api/v1/auth/reauth (recent authentication for export/sensitive actions)? |
 | U-28 | Common-password deny-list source and size (licence, W8). |
 | U-29 | Verify Google OIDC values and chrome.identity.getAuthToken details before ACC-10. |
+| U-30 | Step 1.3 listed `journal_entries` in MySQL; ADR-006 keeps the journal browser-only. Confirm ADR-006 stands (not created) or new ADR + A1 change. |
+| U-31 | May alert thresholds (price levels, PCR/OI-% values) sync to the backend `alert_rules`? Default: shape only, no threshold. |
+| U-32 | IndexedDB instruments: per-day stores `instruments_{yyyy-mm-dd}` (owner spec) vs single store keyed by tradingDate (recommended, DATA_DESIGN 3.1). |
+| D13 | Kite redirect fallback if chromiumapp.org login fails (Step 4.2): F1 owner-hosted static reflector page (request_token passes owner host - A1 interpretation) or F2 loopback + declarativeNetRequest (no server). KITE_INTEGRATION_DESIGN 1.5. |
+| U-33 | Recovery codes: plain SHA-256 (AUTH_DESIGN) or HMAC-SHA-256 with a server key? |
 
 ## NOT VERIFIED facts
 
@@ -158,7 +174,7 @@ WebSocket URL/limits/packet layout, instruments CSV, quote limits (official page
 | Kite chromiumapp.org redirect: console accepts format; end-to-end login untested | Partially verified (owner test) | Step 4.2 |
 | Data/WebSocket calls from a non-whitelisted IP | NOT VERIFIED (IP field mandatory in console) | Step 4.2 |
 | Rate-limit scope (/quote/ltp, /quote/ohlc; per key or user) | NOT VERIFIED | Step 4.4 |
-| WebSocket byte order; index ltp packet size | NOT VERIFIED | Step 5.3 |
+| WebSocket byte order; index packet sizes | Partially verified 2026-11-29 from official client library (big-endian; index 8/28/32) - confirm with real frame | Step 5.3 |
 | Historical max range per request | NOT VERIFIED | Historical feature |
 | Instruments gzip delivery | NOT VERIFIED - test in build | MKT-01 |
 | Offsite basket details | Search snippet only | UI-11 |
@@ -168,6 +184,10 @@ WebSocket URL/limits/packet layout, instruments CSV, quote limits (official page
 | SEBI: RA definition, 30-day lag, algo framework read-only | Secondary only - legal review | Before public release |
 | Developer Credits (conflict) | NOT VERIFIED | Not used by product |
 | Competing product | Refers to PART A, which is missing | Benchmark |
+| chrome.storage.local / sync quotas; IndexedDB quota for extension origin | NOT VERIFIED (Step 1.3) | Instruments step |
+| Instruments dump size | NOT VERIFIED - measure | MKT-01 |
+| Personal-plan error code; api_secret regeneration; loopback redirect; launchWebAuthFlow via intermediate hop; extension fetch CORS | NOT VERIFIED (Step 1.4) | Steps 4.2-4.5 |
+| Flyway undo is paid-only; MySQL generated column vs FK SET NULL restriction | NOT VERIFIED (memory) | Step 1.5 |
 
 ## Test results history
 
@@ -180,6 +200,15 @@ WebSocket URL/limits/packet layout, instruments CSV, quote limits (official page
 | 2026-11-28 | 0.5 | Application tests | - | Not executed (no code exists) |
 | 2026-11-28 | 1.1 | Application tests | - | Not executed (no code exists) |
 | 2026-11-28 | 1.1 | Mermaid render check | node check.js (mermaid 11.17.2 in headless Chromium via Playwright) | Passed after fix: 4/4 diagrams render (first run: 3 parse errors - reserved word OFF, semicolons in messages) |
+| 2026-11-29 | 1.4 | Application tests | - | Not executed (no code exists) |
+| 2026-11-29 | 1.4 | Mermaid render check | node mcheck.js (mermaid 11.12.0, headless Chromium) | Passed: 2/2 diagrams render |
+| 2026-11-29 | 1.4 | Kite call coverage | grep of section 5.1 vs REST/WS/login/basket calls named in sections 3-8 | Passed: 11/11 calls have endpoint, limit, errors, handling |
+| 2026-11-29 | 1.4 | kite.trade re-read | WebFetch kite.trade/docs/connect/v3/websocket | Blocked: ENOTFOUND (network policy, B-3) |
+| 2026-11-29 | 1.3 | MySQL DDL executed on MySQL 8.4 | - | Blocked: starting Docker daemon denied in this session; to run in Step 1.5 Testcontainers |
+| 2026-11-29 | 1.3 | DDL syntax parse | python3 -I ddlcheck.py (sqlglot 25.24.0, mysql dialect) | 12/13 parsed; 1 failure = parser limitation (sqlglot rejects even minimal `GENERATED ALWAYS AS (...) STORED`), not a DDL error |
+| 2026-11-29 | 1.3 | Static schema checks | same script | Passed: all time columns DATETIME(6), no CURRENT_TIMESTAMP defaults, all FKs reference users, 0 A1-forbidden column names |
+| 2026-11-29 | 1.3 | Requirement mapping | grep/comm of REQUIREMENT_ANALYSIS headers vs DATA_DESIGN section 6 | Passed: 77/77 mapped, 0 missing |
+| 2026-11-29 | 1.3 | Mermaid render check | node mcheck.js (mermaid 11.12.0, headless Chromium) | Passed: 1/1 diagram renders |
 | 2026-11-28 | 1.2 | Application tests | - | Not executed (no code exists) |
 | 2026-11-28 | 1.2 | Mermaid render check | node check.js (mermaid 11.17.2, headless Chromium) | Passed: 7/7 diagrams render on first run |
 | 2026-11-28 | 1.1 | ADR completeness | python check: Context, Options, Decision, Date present | Passed: ADR-009..018 all complete (2-3 options each) |

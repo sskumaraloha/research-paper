@@ -236,14 +236,14 @@ premium prices from the context (section 4.3), and config
     "stance": {
       "type": "object", "additionalProperties": false, "required": ["label", "rulesetVersion", "inputs"],
       "properties": {
-        "label":          { "enum": ["LEANS_BULLISH", "LEANS_BEARISH", "MIXED", "NEUTRAL", "INSUFFICIENT_DATA"] },
+        "label":          { "enum": ["BEARISH", "WEAK", "NEUTRAL", "STRONG", "BULLISH", "INSUFFICIENT_DATA"], "description": "ANALYTICS_DESIGN 6 (Step 1.5)" },
         "rulesetVersion": { "type": "string", "pattern": "^[a-z0-9.\\-]{1,20}$" },
         "inputs": {
           "type": "array", "maxItems": 8,
           "items": {
             "type": "object", "additionalProperties": false, "required": ["rule", "value", "direction"],
             "properties": {
-              "rule":      { "enum": ["PCR_OI", "PCR_VOLUME", "MAX_PAIN_VS_SPOT", "SUPPORT_SHIFT", "RESISTANCE_SHIFT", "CE_BUILDUP", "PE_BUILDUP", "OI_CHANGE"] },
+              "rule":      { "enum": ["PCR_OI", "MAX_PAIN_VS_SPOT", "BUILDUP_BALANCE"] },
               "value":     { "type": ["number", "null"] },
               "direction": { "enum": ["BULLISH", "BEARISH", "NEUTRAL"] }
             }
@@ -324,7 +324,7 @@ Example (abbreviated, invented numbers for illustration only):
                       "resistance":[{"strike":24700,"oi":6010000,"oiChangeSinceBaseline":-120000}]},
  "buildUp":{"strikesConsidered":41,"CE":{"longBuildUp":4,"shortBuildUp":11,"shortCovering":6,"longUnwinding":3,"neutral":17},
                                    "PE":{"longBuildUp":7,"shortBuildUp":9,"shortCovering":2,"longUnwinding":5,"neutral":18}},
- "stance":{"label":"MIXED","rulesetVersion":"stance-1.0","inputs":[{"rule":"PCR_OI","value":1.12,"direction":"BULLISH"}]},
+ "stance":{"label":"STRONG","rulesetVersion":"stance-1.0","inputs":[{"rule":"PCR_OI","value":1.12,"direction":"BULLISH"}]},
  "recentChanges":null,"missing":["spot"]}
 ```
 

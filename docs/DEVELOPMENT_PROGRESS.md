@@ -1,7 +1,7 @@
 # Development Progress
 
 Single source of truth for step status. Read before every step, update after
-(CLAUDE.md rule W3). Last updated: 2026-11-29 (Step 1.4).
+(CLAUDE.md rule W3). Last updated: 2026-11-29 (Step 1.6).
 
 ## Completed steps
 
@@ -16,10 +16,12 @@ Single source of truth for step status. Read before every step, update after
 | 1.2 | Authentication and account design (owner's pack) | Completed | 2026-11-28 | AUTH_DESIGN.md: config, data model, 9 flows, 24 endpoints (17 from the owner list + 7 for MFA/Google/email confirm; reauth proposed), token design + rotation, extension storage + residual risk, Google, TOTP, deletion/export, CORS/CSRF, rate limits, 7 sequence diagrams. ADR-019. Committed d3a1ec0 (frontend) / daea848 (backend). |
 | 1.3 | Data design (owner's pack) | Completed | 2026-11-29 | DATA_DESIGN.md: MySQL DDL for 13 tables (owner's 13 minus journal_entries per ADR-006, plus mfa_challenges), collation decision, A1 schema checklist + guard test, Flyway strategy, IndexedDB v1 (6 stores, migrations, quota, retention job), chrome.storage map, retention/deletion rules, 77/77 requirements mapped. AUTH_DESIGN section 1 superseded. Committed and pushed 2026-11-29 together with Step 1.4 (commit 'docs: Steps 1.3 data design and 1.4 Kite integration design'). |
 | 1.4 | Kite Connect integration design (owner's pack) | Completed | 2026-11-29 | KITE_INTEGRATION_DESIGN.md: onboarding (plan price in config), redirect fallback F1/F2 (D13), vault (AES-GCM 256, PBKDF2 600k per OWASP), login + token exchange in extension, state machine + daily expiry, 11 Kite calls K1-K11 with endpoint/limit/errors/handling, rate-limit config, error mapping, WebSocket (parser, watchdog, reconnect, limit guard), offsite basket, market-hours matrix. 14 open items. Committed and pushed 2026-11-29 together with Step 1.3. |
+| 1.5 | (owner's pack) | Not given | - | Owner moved from 1.4 to 1.6; 1.5 not received. |
+| 1.6 | Gemini AI layer design (owner's pack) | Completed | 2026-11-29 | AI_DESIGN.md: key in same vault (separate slot), direct browser->Google calls (CORS verified by live preflight), offscreen fallback, ai.v1.json config (no hardcoded model id), free-tier warning + timestamped opt-in, context JSON Schema with size budget + truncation order, 5 versioned prompt templates (system + 4), guard patterns (warn/block per D8, default block), sanitised markdown, disclaimer, SSE streaming/cancel/timeouts, 25-row error map, usage meter, kill switch, cooldown. Committed and pushed 2026-11-29. |
 
 ## Current step
 
-Steps 1.3 and 1.4 done (owner's pack) and pushed to frontend and backend. Waiting for the next step (W1).
+Step 1.6 done (owner's pack) and pushed to frontend and backend. Waiting for the next step (W1). Step 1.5 was not given.
 
 Note: the owner's pack numbering differs from DEVELOPMENT_ROADMAP.md (roadmap 1.3 = message bus/logger/storage wrappers; owner's 1.3 = data design). Owner's pack is followed; roadmap to be re-aligned when the pack's step list is shared (U-26).
 
@@ -100,6 +102,9 @@ None (no code yet).
 | 2026-11-28 | Kite redirect test: owner does a quick console check now, full login test at Step 4.2 | Agent recommendation | B-4 |
 | 2026-11-28 | Backend token storage in extension: access in memory + storage.session, refresh in storage.local (ADR-019) | Owner (Step 1.2) | ADR-019 |
 | 2026-11-29 | `journal_entries` from the Step 1.3 list NOT created in MySQL because of ADR-006 (owner); journal in IndexedDB | Agent (follows ADR-006) | U-30 |
+| 2026-11-29 | Commit and push Step 1.6 docs to frontend and backend | Owner | - |
+| 2026-11-29 | AI calls go side panel -> Google directly (CORS verified by live preflight); offscreen fetch is the fallback; never via backend | Agent (Step 1.6, owner rule) | AI_DESIGN 1 |
+| 2026-11-29 | AI guard default mode `block` until D8 is provided; `excludeRawPrices` default true until D6 | Agent (Step 1.6) | AI_DESIGN 6.2, 3 |
 | 2026-11-29 | Commit and push Steps 1.3 and 1.4 docs to frontend and backend | Owner | - |
 | 2026-11-29 | Vault PBKDF2-SHA-256 default and floor 600,000 iterations (OWASP cheat sheet) | Agent (Step 1.4) | KITE_INTEGRATION_DESIGN 2.2 |
 | 2026-11-29 | Kite login via launchWebAuthFlow from the side panel; token exchange in service worker; access_token in storage.session only by default | Agent (Step 1.4) | KITE_INTEGRATION_DESIGN 3 |
@@ -157,6 +162,7 @@ Formal ADRs go in docs/DECISIONS.md.
 | U-30 | Step 1.3 listed `journal_entries` in MySQL; ADR-006 keeps the journal browser-only. Confirm ADR-006 stands (not created) or new ADR + A1 change. |
 | U-31 | May alert thresholds (price levels, PCR/OI-% values) sync to the backend `alert_rules`? Default: shape only, no threshold. |
 | U-32 | IndexedDB instruments: per-day stores `instruments_{yyyy-mm-dd}` (owner spec) vs single store keyed by tradingDate (recommended, DATA_DESIGN 3.1). |
+| D8 | (Part F, not provided) AI guard mode for advice-like output: warn or block. Default block. AI_DESIGN 6.2. |
 | D13 | Kite redirect fallback if chromiumapp.org login fails (Step 4.2): F1 owner-hosted static reflector page (request_token passes owner host - A1 interpretation) or F2 loopback + declarativeNetRequest (no server). KITE_INTEGRATION_DESIGN 1.5. |
 | U-33 | Recovery codes: plain SHA-256 (AUTH_DESIGN) or HMAC-SHA-256 with a server key? |
 
@@ -180,7 +186,9 @@ WebSocket URL/limits/packet layout, instruments CSV, quote limits (official page
 | Offsite basket details | Search snippet only | UI-11 |
 | NSE F&O holidays + F&O timings (15:40 close?) | NOT VERIFIED / secondary | MKT-07 |
 | Nifty 50 CSV; BSE contract list | NOT VERIFIED / secondary | MKT-02 |
-| Gemini price, live terms, CORS from extension | NOT VERIFIED | AI phase |
+| Gemini price, live terms | NOT VERIFIED / partially (terms archive) | AI phase |
+| Gemini CORS from extension origin | Verified 2026-11-29 by live preflight (curl); confirm inside Chrome | AI build step |
+| Gemini 429 / 404-model / restricted-key error shapes; RetryInfo | NOT VERIFIED | AI build step |
 | SEBI: RA definition, 30-day lag, algo framework read-only | Secondary only - legal review | Before public release |
 | Developer Credits (conflict) | NOT VERIFIED | Not used by product |
 | Competing product | Refers to PART A, which is missing | Benchmark |
@@ -200,6 +208,11 @@ WebSocket URL/limits/packet layout, instruments CSV, quote limits (official page
 | 2026-11-28 | 0.5 | Application tests | - | Not executed (no code exists) |
 | 2026-11-28 | 1.1 | Application tests | - | Not executed (no code exists) |
 | 2026-11-28 | 1.1 | Mermaid render check | node check.js (mermaid 11.17.2 in headless Chromium via Playwright) | Passed after fix: 4/4 diagrams render (first run: 3 parse errors - reserved word OFF, semicolons in messages) |
+| 2026-11-29 | 1.6 | Application tests | - | Not executed (no code exists) |
+| 2026-11-29 | 1.6 | Gemini CORS preflight + error shapes | curl OPTIONS/POST to generativelanguage.googleapis.com with extension Origin and a fake key | Passed: ACAO echoes extension origin; 400 API_KEY_INVALID and 403 PERMISSION_DENIED shapes observed |
+| 2026-11-29 | 1.6 | Doc JSON validity | python3 -I aicheck.py (jsonschema 4.23.0, Draft 2020-12) | Passed: 4/4 JSON blocks parse; schema valid; example validates; extra field rejected; example 870 chars (< 6000 budget) |
+| 2026-11-29 | 1.6 | Guard patterns | node guard.js | Passed: 17 regexes compile; 10/10 sample cases (incl. 3 false-positive checks) |
+| 2026-11-29 | 1.6 | Mermaid render check | node mcheck.js (mermaid 11.12.0) | Passed: 1/1 |
 | 2026-11-29 | 1.4 | Application tests | - | Not executed (no code exists) |
 | 2026-11-29 | 1.4 | Mermaid render check | node mcheck.js (mermaid 11.12.0, headless Chromium) | Passed: 2/2 diagrams render |
 | 2026-11-29 | 1.4 | Kite call coverage | grep of section 5.1 vs REST/WS/login/basket calls named in sections 3-8 | Passed: 11/11 calls have endpoint, limit, errors, handling |

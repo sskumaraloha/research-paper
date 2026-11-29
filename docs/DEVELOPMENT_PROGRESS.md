@@ -1,7 +1,7 @@
 # Development Progress
 
 Single source of truth for step status. Read before every step, update after
-(CLAUDE.md rule W3). Last updated: 2026-11-29 (Step 1.5).
+(CLAUDE.md rule W3). Last updated: 2026-11-29 (Step 1.8).
 
 ## Completed steps
 
@@ -17,11 +17,13 @@ Single source of truth for step status. Read before every step, update after
 | 1.3 | Data design (owner's pack) | Completed | 2026-11-29 | DATA_DESIGN.md: MySQL DDL for 13 tables (owner's 13 minus journal_entries per ADR-006, plus mfa_challenges), collation decision, A1 schema checklist + guard test, Flyway strategy, IndexedDB v1 (6 stores, migrations, quota, retention job), chrome.storage map, retention/deletion rules, 77/77 requirements mapped. AUTH_DESIGN section 1 superseded. Committed and pushed 2026-11-29 together with Step 1.4 (commit 'docs: Steps 1.3 data design and 1.4 Kite integration design'). |
 | 1.4 | Kite Connect integration design (owner's pack) | Completed | 2026-11-29 | KITE_INTEGRATION_DESIGN.md: onboarding (plan price in config), redirect fallback F1/F2 (D13), vault (AES-GCM 256, PBKDF2 600k per OWASP), login + token exchange in extension, state machine + daily expiry, 11 Kite calls K1-K11 with endpoint/limit/errors/handling, rate-limit config, error mapping, WebSocket (parser, watchdog, reconnect, limit guard), offsite basket, market-hours matrix. 14 open items. Committed and pushed 2026-11-29 together with Step 1.3. |
 | 1.5 | Analytics engine design (owner's pack) | Completed | 2026-11-29 | ANALYTICS_DESIGN.md: engine rules (pure TS, zod, integer paise + cross-multiplication, BigInt max pain), PCR, max pain (lot handling, tie rule), OI change (baseline order; quote has no prev-day OI), build-up (bps thresholds), S/R (tie rules), stance (5 labels, weighted votes, config), ATM; 28 worked examples = fixtures; invariants per metric. Delivered after 1.6. AI_DESIGN stance enum aligned. Committed and pushed 2026-11-29. |
+| 1.8 | Implementation plan and test strategy (owner's pack) | Completed | 2026-11-29 | IMPLEMENTATION_PLAN.md (58 roadmap steps 2.1-14.5 + re-inserted foundation steps 2.0a-c, 4.0a-d; ordered tasks, deps, files). TEST_STRATEGY.md (12 test types, mock servers incl. real Kite binary WS format and Gemini SSE, mock exclusion + bundle scan, coverage gates, CI matrix, 204 planned test IDs). Traceability matrix Test column filled (planned). ADR-020 proposed (Gatling). Phase 1 approval checklist below. Committed and pushed 2026-11-29. |
+| 1.7 | UI/UX design and API contracts (owner's pack) | Completed | 2026-11-29 | FRONTEND_DESIGN.md (surfaces, 14 screens with wireframes, 13-state precedence + per-screen matrix, chain table spec with cell-level updates, theme tokens AA-checked, a11y). API_CONTRACTS.md (36 operations: 24 AUTH_DESIGN + 12 proposed, 26 problem slugs, 39 extension messages + 8 events/ports, 77/77 requirement map). backend/src/main/resources/openapi/openapi.yaml (OpenAPI 3.1 draft, backend branch only). Committed and pushed 2026-11-29. |
 | 1.6 | Gemini AI layer design (owner's pack) | Completed | 2026-11-29 | AI_DESIGN.md: key in same vault (separate slot), direct browser->Google calls (CORS verified by live preflight), offscreen fallback, ai.v1.json config (no hardcoded model id), free-tier warning + timestamped opt-in, context JSON Schema with size budget + truncation order, 5 versioned prompt templates (system + 4), guard patterns (warn/block per D8, default block), sanitised markdown, disclaimer, SSE streaming/cancel/timeouts, 25-row error map, usage meter, kill switch, cooldown. Committed and pushed 2026-11-29. |
 
 ## Current step
 
-Steps 1.1-1.6 done (owner's pack) and pushed to frontend and backend. Step 1.6 prompt was re-sent 2026-11-29; existing AI_DESIGN.md already met it, no changes. Waiting for the next step (W1).
+Step 1.8 done - Phase 1 (design) complete; Steps 1.1-1.8 pushed to frontend and backend. **Waiting for owner approval of the Phase 1 checklist below** (W1).
 
 Note: the owner's pack numbering differs from DEVELOPMENT_ROADMAP.md (roadmap 1.3 = message bus/logger/storage wrappers; owner's 1.3 = data design). Owner's pack is followed; roadmap to be re-aligned when the pack's step list is shared (U-26).
 
@@ -68,6 +70,32 @@ Status: Not started.
 | F1-F7 | Extension standards (strict TS, MV3, message bus, storage, React, CSP, logging) | Not started |
 | Scope | NSE/BSE optionable indices + Nifty 50 stocks with options | Not started |
 
+## Phase 1 approval checklist (Step 1.8)
+
+Decisions made or proposed during Phase 1 that need the owner's yes/no.
+"Agent" = chosen by the agent (often owner-delegated); recommendation in the last column.
+
+| # | Item | Source | Made by | Recommendation |
+|---|---|---|---|---|
+| 1 | Stack/library ADR-009..018 (React 18, Spring Boot 3.5/Java 21/MySQL 8.4, CRXJS, zustand+TanStack Query, visx, idb, Nimbus JWT, BIGINT+UUIDv7, SMTP+Mailpit, Bucket4j) + U-24/U-25 version questions | DECISIONS | Agent | Approve; decide U-24 (React 18 vs 19) and U-25 (Boot 3.5 vs 4.x) |
+| 2 | ADR-020 Gatling for load tests | DECISIONS | Agent (proposed) | Approve |
+| 3 | Foundation steps 2.0a-c / 4.0a-d (U-36) and Java base package (U-37) | IMPLEMENTATION_PLAN 1 | Agent | Approve; name the package |
+| 4 | `journal_entries` not created in MySQL - ADR-006 stands (U-30) | DATA_DESIGN 1.16 | Agent (follows owner ADR) | Confirm ADR-006 |
+| 5 | Alert rules sync shape only, no threshold (U-31) | DATA_DESIGN 1.14 | Agent | Approve shape-only |
+| 6 | IndexedDB single `instruments` store instead of per-day stores (U-32) | DATA_DESIGN 3.1 | Agent | Approve single store |
+| 7 | Recovery codes HMAC with server key (U-33) | DATA_DESIGN 1.10 | Agent | Approve HMAC |
+| 8 | Email uniqueness via `email_normalized` + `utf8mb4_0900_bin`; VARCHAR+CHECK instead of ENUM; CHAR(64) hex hashes (owner) | DATA_DESIGN 1 | Agent / owner | Approve |
+| 9 | D13 Kite redirect fallback (F2 loopback preferred over F1 static page) - only if B-4 test fails | KITE 1.5 | Open | Defer until Step 4.2 test; pre-approve F2 if possible |
+| 10 | Vault: PBKDF2 600k floor; auto-lock 60 min idle / 12 h; lock keeps Kite session; access token not persisted in vault | KITE 2 | Agent | Approve |
+| 11 | Kite login from side panel; REST client in service worker with shared 1 req/s quote bucket | KITE 3, 5 | Agent | Approve |
+| 12 | Order window = offsite basket via bundled page, LIMIT default, no MARKET | KITE 7 | Agent | Approve; paste the Offsite orders page |
+| 13 | AI: same vault slot; side panel -> Google direct, offscreen fallback; AI off by default; `excludeRawPrices` default true; guard default **block** (D8 not provided) | AI_DESIGN | Agent | Decide D8; decide D6 before Phase 10 |
+| 14 | Analytics: stance weights 4/2/4, PCR bands 0.7/0.9/1.1/1.3, max-pain band 0.5 %, build-up thresholds 1 % / 2 %, tie rules, integer arithmetic | ANALYTICS_DESIGN | Agent (Technical assumption) | Approve as starting values |
+| 15 | 12 proposed endpoints (U-34) incl. reauth (U-27) | API_CONTRACTS 2 | Agent | Approve |
+| 16 | UI: popup with Open app (no action-click panel), calls-left/puts-right (U-35), blue/vermillion palette, WCAG 2.2 AA target | FRONTEND_DESIGN | Agent | Approve; confirm U-35 |
+| 17 | Coverage gates and CI matrix | TEST_STRATEGY 5-6 | Agent | Approve |
+| 18 | Still open from earlier (not Phase 1 choices but block later phases): D4/U-8 deletion policy, D6, D7/U-10/U-15, U-6, U-7, U-9, U-11, U-12, U-21..U-23, U-26, U-28, U-29, U-1/U-2/U-3 | various | Owner | Answer before the phase that needs each |
+
 ## Bugs
 
 None (no code yet).
@@ -102,6 +130,10 @@ None (no code yet).
 | 2026-11-28 | Kite redirect test: owner does a quick console check now, full login test at Step 4.2 | Agent recommendation | B-4 |
 | 2026-11-28 | Backend token storage in extension: access in memory + storage.session, refresh in storage.local (ADR-019) | Owner (Step 1.2) | ADR-019 |
 | 2026-11-29 | `journal_entries` from the Step 1.3 list NOT created in MySQL because of ADR-006 (owner); journal in IndexedDB | Agent (follows ADR-006) | U-30 |
+| 2026-11-29 | Commit and push Steps 1.7 and 1.8 ("push all") | Owner | - |
+| 2026-11-29 | openapi.yaml draft lives only on the backend branch (code path backend/...); docs stay identical on both branches | Agent (Step 1.7, AS-1/AS-2) | API_CONTRACTS 1 |
+| 2026-11-29 | Popup = status + Open app (sidePanel.open on click); options page = settings; no content script (ADR-008) | Agent (Step 1.7, owner surfaces) | FRONTEND_DESIGN 1 |
+| 2026-11-29 | Colour-blind-safe up/down = blue/vermillion, always with sign + arrow | Agent (Step 1.7) | FRONTEND_DESIGN 6 |
 | 2026-11-29 | Commit and push Step 1.5 docs ("push all") | Owner | - |
 | 2026-11-29 | Stance labels BEARISH/WEAK/NEUTRAL/STRONG/BULLISH (+INSUFFICIENT_DATA) from weighted votes (PCR band, spot vs max pain, build-up balance); weights/bands in config, Technical assumption | Owner labels; agent weights (Step 1.5) | ANALYTICS_DESIGN 6 |
 | 2026-11-29 | Analytics arithmetic in integer paise with cross-multiplied threshold tests; max pain with BigInt | Agent (Step 1.5) | ANALYTICS_DESIGN 0 |
@@ -165,6 +197,11 @@ Formal ADRs go in docs/DECISIONS.md.
 | U-30 | Step 1.3 listed `journal_entries` in MySQL; ADR-006 keeps the journal browser-only. Confirm ADR-006 stands (not created) or new ADR + A1 change. |
 | U-31 | May alert thresholds (price levels, PCR/OI-% values) sync to the backend `alert_rules`? Default: shape only, no threshold. |
 | U-32 | IndexedDB instruments: per-day stores `instruments_{yyyy-mm-dd}` (owner spec) vs single store keyed by tradingDate (recommended, DATA_DESIGN 3.1). |
+| U-34 | Approve 12 proposed endpoints (API_CONTRACTS 2: legal/versions, reauth (U-27), cancel-deletion, PATCH /me, consents, unlink Google, preferences GET/PUT/DELETE, alert-rules GET/PUT/DELETE). |
+| U-35 | Chain table side order: calls left / puts right (NSE convention) assumed - confirm (FRONTEND_DESIGN O-1). |
+| ADR-020 | Approve Gatling as load-test tool (k6 fallback). |
+| U-36 | Approve re-inserted foundation steps 2.0a-c (backend) and 4.0a-d (extension) and their numbering (IMPLEMENTATION_PLAN 1). |
+| U-37 | Java base package name (IMPLEMENTATION_PLAN O-1). |
 | D8 | (Part F, not provided) AI guard mode for advice-like output: warn or block. Default block. AI_DESIGN 6.2. |
 | D13 | Kite redirect fallback if chromiumapp.org login fails (Step 4.2): F1 owner-hosted static reflector page (request_token passes owner host - A1 interpretation) or F2 loopback + declarativeNetRequest (no server). KITE_INTEGRATION_DESIGN 1.5. |
 | U-33 | Recovery codes: plain SHA-256 (AUTH_DESIGN) or HMAC-SHA-256 with a server key? |
@@ -212,6 +249,13 @@ WebSocket URL/limits/packet layout, instruments CSV, quote limits (official page
 | 2026-11-28 | 0.5 | Application tests | - | Not executed (no code exists) |
 | 2026-11-28 | 1.1 | Application tests | - | Not executed (no code exists) |
 | 2026-11-28 | 1.1 | Mermaid render check | node check.js (mermaid 11.17.2 in headless Chromium via Playwright) | Passed after fix: 4/4 diagrams render (first run: 3 parse errors - reserved word OFF, semicolons in messages) |
+| 2026-11-29 | 1.8 | Application tests | - | Not executed (no code exists) |
+| 2026-11-29 | 1.8 | Plan coverage | python: roadmap steps 2.1-14.5 vs IMPLEMENTATION_PLAN rows | Passed: 58/58 present (+7 foundation steps) |
+| 2026-11-29 | 1.8 | Test-ID consistency | python: requirement ids vs mapping; types used vs types defined; matrix rows updated | Passed: 77/77 requirements, 204 test IDs, 12 types all defined, 77 matrix rows updated |
+| 2026-11-29 | 1.7 | Application tests | - | Not executed (no code exists) |
+| 2026-11-29 | 1.7 | OpenAPI validation | python3 openapi-spec-validator 0.7.1 | Passed after fix: first run failed (unquoted commas in 3 flow-mapping descriptions); now valid 3.1.0, 31 paths, 36 operations, all with x-rate-limits |
+| 2026-11-29 | 1.7 | Contract cross-checks | python script: requirement map vs REQUIREMENT_ANALYSIS; catalogue vs openapi; slugs; messages | Passed: 77/77 mapped; 36/36 operations match; all referenced slugs in catalogue (1 false positive in prose); all referenced messages defined (2 false positives = storage keys) |
+| 2026-11-29 | 1.7 | Theme contrast | python3 -I contrast.py (WCAG 2.x formula) | Passed: worst text/background contrast 5.12:1 (AA 4.5:1) in both themes |
 | 2026-11-29 | 1.5 | Application tests | - | Not executed (no code exists) |
 | 2026-11-29 | 1.5 | Worked examples | node anacheck.js (independent reference implementation of every formula) | Passed: 28/28 fixtures match the hand-computed values |
 | 2026-11-29 | 1.5 | Config JSON + AI schema re-check | python json parse of analytics.v1.json; aicheck.py on updated AI_DESIGN | Passed: config parses; AI context example still validates with new stance enum |

@@ -46,6 +46,7 @@ public class SessionService {
   private final AuthProperties auth;
   private final Clock clock;
   private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+  private final PendingLinks pendingLinks;
 
   public SessionService(
       RefreshTokenRepository refreshTokens,
@@ -57,7 +58,8 @@ public class SessionService {
       ApplicationEventPublisher publisher,
       AuthProperties auth,
       Clock clock,
-      org.springframework.security.crypto.password.PasswordEncoder passwordEncoder) {
+      org.springframework.security.crypto.password.PasswordEncoder passwordEncoder,
+      PendingLinks pendingLinks) {
     this.refreshTokens = refreshTokens;
     this.users = users;
     this.events = events;
@@ -68,6 +70,7 @@ public class SessionService {
     this.auth = auth;
     this.clock = clock;
     this.passwordEncoder = passwordEncoder;
+    this.pendingLinks = pendingLinks;
   }
 
   /** New family + first refresh token + access token (called by login inside its transaction). */
@@ -99,7 +102,8 @@ public class SessionService {
    */
   @Transactional
   public RefreshResult refresh(String raw, String clientIp) {
-    rateLimiter.consume("refresh-ip:" + clientIp, auth.rateLimits().refreshPerIp());
+    rateLimiter.consume(
+        "refresh-ip:" + ClientIpResolver.rateLimitKey(clientIp), auth.rateLimits().refreshPerIp());
     if (!tokens.looksValid(raw)) {
       return new RefreshInvalid();
     }
@@ -184,6 +188,7 @@ public class SessionService {
             user -> {
               Long userId = user.getId();
               refreshTokens.revokeAllForUser(userId, RevokeReason.LOGOUT_ALL, now);
+              pendingLinks.invalidateAll(userId, now); // F-B1
               User managed = users.findById(userId).orElseThrow(); // reload after the bulk update
               managed.incrementTokenVersion(now);
               events.save(

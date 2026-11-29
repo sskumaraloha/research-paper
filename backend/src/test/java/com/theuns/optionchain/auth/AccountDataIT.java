@@ -591,4 +591,57 @@ class AccountDataIT {
     assertProblem(login(a, PASSWORD, "A"), HttpStatus.UNAUTHORIZED, "invalid-credentials");
     assertThat(login(b, PASSWORD, "B").getStatusCode()).isEqualTo(HttpStatus.OK);
   }
+
+  // ---------------------------------------------------------------- Step 3.9 security review
+
+  /** F-B5: a wrong password on cancel-deletion is audited (it used to be rolled back). */
+  @Test
+  void securityReview_wrongPasswordOnCancelDeletionIsRecorded() throws Exception {
+    String a = newUser();
+    JsonNode sa = session(a, "A");
+    send(
+        HttpMethod.POST,
+        "/api/v1/account/delete",
+        "{\"currentPassword\":\"" + PASSWORD + "\",\"confirm\":\"DELETE\"}",
+        sa.path("accessToken").asText());
+    assertProblem(
+        send(
+            HttpMethod.POST,
+            "/api/v1/auth/cancel-deletion",
+            "{\"email\":\"" + a + "\",\"password\":\"not the password!\"}",
+            null),
+        HttpStatus.UNAUTHORIZED,
+        "invalid-credentials");
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from security_events where user_id = ? and type = 'LOGIN_FAILED'",
+                Integer.class,
+                userId(a)))
+        .isEqualTo(1);
+  }
+
+  /** F-B1: a deletion request also kills an open email-change link. */
+  @Test
+  void securityReview_deletionRequestKillsAnOpenEmailChangeLink() throws Exception {
+    String a = newUser();
+    String newInbox = uniqueEmail();
+    String access = session(a, "A").path("accessToken").asText();
+    send(
+        HttpMethod.PATCH,
+        "/api/v1/account/email",
+        "{\"newEmail\":\"" + newInbox + "\",\"currentPassword\":\"" + PASSWORD + "\"}",
+        access);
+    List<MailpitClient.Mail> mails = mailpit().awaitMessagesTo(newInbox, 1, Duration.ofSeconds(15));
+    String link = MailpitClient.tokenFrom(mails.get(0)).orElseThrow();
+    send(
+        HttpMethod.POST,
+        "/api/v1/account/delete",
+        "{\"currentPassword\":\"" + PASSWORD + "\",\"confirm\":\"DELETE\"}",
+        access);
+    assertProblem(
+        send(
+            HttpMethod.POST, "/api/v1/account/email/confirm", "{\"token\":\"" + link + "\"}", null),
+        HttpStatus.BAD_REQUEST,
+        "token-invalid");
+  }
 }

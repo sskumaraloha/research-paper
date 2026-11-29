@@ -53,6 +53,7 @@ public class AccountService {
   private final ApplicationEventPublisher publisher;
   private final AuthProperties auth;
   private final Clock clock;
+  private final com.theuns.optionchain.service.auth.PendingLinks pendingLinks;
 
   public AccountService(
       UserRepository users,
@@ -65,7 +66,8 @@ public class AccountService {
       RateLimiter rateLimiter,
       ApplicationEventPublisher publisher,
       AuthProperties auth,
-      Clock clock) {
+      Clock clock,
+      com.theuns.optionchain.service.auth.PendingLinks pendingLinks) {
     this.users = users;
     this.refreshTokens = refreshTokens;
     this.emailTokens = emailTokens;
@@ -77,6 +79,7 @@ public class AccountService {
     this.publisher = publisher;
     this.auth = auth;
     this.clock = clock;
+    this.pendingLinks = pendingLinks;
   }
 
   /** Who is asking and from which session (JWT {@code sub} + {@code sid}). */
@@ -109,7 +112,8 @@ public class AccountService {
             ? refreshTokens.revokeAllForUser(userId, RevokeReason.PASSWORD_CHANGED, now)
             : refreshTokens.revokeAllForUserExcept(
                 userId, caller.sessionId(), RevokeReason.PASSWORD_CHANGED, now);
-    User managed = users.findById(userId).orElseThrow(); // reload after the bulk update
+    pendingLinks.invalidateAll(userId, now); // F-B1: no open email-change/reset link survives
+    User managed = users.findById(userId).orElseThrow(); // reload after the bulk updates
     managed.changePassword(hash, now);
     events.save(
         SecurityEvent.of(
@@ -172,7 +176,9 @@ public class AccountService {
    */
   @Transactional
   public void confirmEmailChange(String token, String clientIp, String userAgent) {
-    rateLimiter.consume("confirm-email-ip:" + clientIp, auth.rateLimits().confirmEmailPerIp());
+    rateLimiter.consume(
+        "confirm-email-ip:" + ClientIpResolver.rateLimitKey(clientIp),
+        auth.rateLimits().confirmEmailPerIp());
     if (!tokens.looksValid(token)) {
       throw new ApiException(ProblemType.TOKEN_INVALID, INVALID);
     }

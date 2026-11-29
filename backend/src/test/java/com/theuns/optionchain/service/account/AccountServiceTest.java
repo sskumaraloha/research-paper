@@ -49,6 +49,8 @@ class AccountServiceTest {
   UserRepository users = mock(UserRepository.class);
   RefreshTokenRepository refreshTokens = mock(RefreshTokenRepository.class);
   EmailVerificationTokenRepository emailTokens = mock(EmailVerificationTokenRepository.class);
+  com.theuns.optionchain.repo.PasswordResetTokenRepository resetTokens =
+      mock(com.theuns.optionchain.repo.PasswordResetTokenRepository.class);
   SecurityEventRepository events = mock(SecurityEventRepository.class);
   PasswordEncoder encoder = mock(PasswordEncoder.class);
   ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
@@ -71,7 +73,8 @@ class AccountServiceTest {
             new RateLimiter(),
             publisher,
             TestAuthProperties.defaults(),
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            new com.theuns.optionchain.service.auth.PendingLinks(emailTokens, resetTokens));
     user = User.register(UUID.randomUUID(), "old@example.test", "old@example.test", "$cur", NOW);
     user.verifyEmail(NOW);
     ReflectionTestUtils.setField(user, "id", 7L);
@@ -109,6 +112,9 @@ class AccountServiceTest {
     verify(refreshTokens)
         .revokeAllForUserExcept(7L, caller.sessionId(), RevokeReason.PASSWORD_CHANGED, NOW);
     verify(refreshTokens, never()).revokeAllForUser(any(), any(), any());
+    // Step 3.9 F-B1: open email-change and reset links die with a password change
+    verify(emailTokens).supersedeUnused(7L, EmailTokenPurpose.CHANGE_EMAIL, NOW);
+    verify(resetTokens).supersedeUnused(7L, NOW);
     assertThat(user.getPasswordHash()).isEqualTo("$new");
     assertThat(user.getTokenVersion()).isEqualTo(version + 1);
     ArgumentCaptor<SecurityEvent> event = ArgumentCaptor.forClass(SecurityEvent.class);

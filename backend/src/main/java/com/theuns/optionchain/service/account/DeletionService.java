@@ -54,6 +54,7 @@ public class DeletionService {
   private final ApplicationEventPublisher publisher;
   private final AuthProperties auth;
   private final Clock clock;
+  private final com.theuns.optionchain.service.auth.PendingLinks pendingLinks;
 
   public DeletionService(
       UserRepository users,
@@ -65,7 +66,8 @@ public class DeletionService {
       RateLimiter rateLimiter,
       ApplicationEventPublisher publisher,
       AuthProperties auth,
-      Clock clock) {
+      Clock clock,
+      com.theuns.optionchain.service.auth.PendingLinks pendingLinks) {
     this.users = users;
     this.requests = requests;
     this.refreshTokens = refreshTokens;
@@ -76,6 +78,7 @@ public class DeletionService {
     this.publisher = publisher;
     this.auth = auth;
     this.clock = clock;
+    this.pendingLinks = pendingLinks;
   }
 
   /** {@code DELETED} (IMMEDIATE) or {@code DELETION_SCHEDULED} with effectiveAt. */
@@ -107,6 +110,7 @@ public class DeletionService {
     byte[] ip = ClientIpResolver.toBytes(caller.clientIp());
 
     refreshTokens.revokeAllForUser(userId, RevokeReason.ACCOUNT_DELETION, now); // clears context
+    pendingLinks.invalidateAll(userId, now); // F-B1: no email change can be confirmed meanwhile
     User managed = users.findById(userId).orElseThrow();
     DeletionRequest request =
         requests.save(
@@ -133,7 +137,7 @@ public class DeletionService {
    * limit, lockout and uniform 401 as login; "not pending" is revealed only after the right
    * password.
    */
-  @Transactional
+  @Transactional(noRollbackFor = {ApiException.class, RateLimitExceededException.class})
   public void cancelDeletion(String email, String password, String clientIp, String userAgent) {
     LoginService.Credentials credentials = login.authenticate(email, password, clientIp, userAgent);
     if (credentials instanceof LoginService.Refused refused) {

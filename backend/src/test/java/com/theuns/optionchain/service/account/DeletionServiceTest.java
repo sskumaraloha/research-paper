@@ -53,6 +53,10 @@ class DeletionServiceTest {
   SecurityEventRepository events = mock(SecurityEventRepository.class);
   PasswordEncoder encoder = mock(PasswordEncoder.class);
   LoginService login = mock(LoginService.class);
+  com.theuns.optionchain.repo.EmailVerificationTokenRepository emailTokens =
+      mock(com.theuns.optionchain.repo.EmailVerificationTokenRepository.class);
+  com.theuns.optionchain.repo.PasswordResetTokenRepository resetTokens =
+      mock(com.theuns.optionchain.repo.PasswordResetTokenRepository.class);
   ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
   User user;
   AccountService.Caller caller;
@@ -81,7 +85,8 @@ class DeletionServiceTest {
         new RateLimiter(),
         publisher,
         auth,
-        Clock.fixed(NOW, ZoneOffset.UTC));
+        Clock.fixed(NOW, ZoneOffset.UTC),
+        new com.theuns.optionchain.service.auth.PendingLinks(emailTokens, resetTokens));
   }
 
   @BeforeEach
@@ -118,6 +123,9 @@ class DeletionServiceTest {
     assertThat(user.getStatus()).isEqualTo(UserStatus.DELETION_PENDING);
     assertThat(user.getTokenVersion()).isEqualTo(version + 1);
     verify(refreshTokens).revokeAllForUser(7L, RevokeReason.ACCOUNT_DELETION, NOW);
+    verify(emailTokens) // Step 3.9 F-B1
+        .supersedeUnused(7L, com.theuns.optionchain.domain.EmailTokenPurpose.CHANGE_EMAIL, NOW);
+    verify(resetTokens).supersedeUnused(7L, NOW);
     ArgumentCaptor<DeletionRequest> saved = ArgumentCaptor.forClass(DeletionRequest.class);
     verify(requests).save(saved.capture());
     assertThat(saved.getValue().getStatus()).isEqualTo(DeletionStatus.PENDING);

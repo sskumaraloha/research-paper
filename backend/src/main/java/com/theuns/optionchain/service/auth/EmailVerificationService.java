@@ -59,7 +59,8 @@ public class EmailVerificationService {
    */
   @Transactional
   public void verify(String token, String clientIp, String userAgent) {
-    rateLimiter.consume("verify-ip:" + clientIp, auth.rateLimits().verifyPerIp());
+    rateLimiter.consume(
+        "verify-ip:" + ClientIpResolver.rateLimitKey(clientIp), auth.rateLimits().verifyPerIp());
     if (!tokens.looksValid(token)) {
       throw new ApiException(ProblemType.TOKEN_INVALID, INVALID);
     }
@@ -89,7 +90,8 @@ public class EmailVerificationService {
   /** Always succeeds silently (no enumeration); sends a new link only to an unverified account. */
   @Transactional
   public void resend(String email, String clientIp) {
-    rateLimiter.consume("resend-ip:" + clientIp, auth.rateLimits().resendPerIp());
+    rateLimiter.consume(
+        "resend-ip:" + ClientIpResolver.rateLimitKey(clientIp), auth.rateLimits().resendPerIp());
     String emailNormalized = EmailNormalizer.normalize(email);
     rateLimiter.consume("email:" + emailNormalized, auth.rateLimits().perEmail());
     users

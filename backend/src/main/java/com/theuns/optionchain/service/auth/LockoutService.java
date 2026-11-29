@@ -49,22 +49,31 @@ public class LockoutService {
     return Optional.of(Duration.between(now, s.lockedUntil()));
   }
 
+  /** Atomic per key (Step 3.9: parallel failures used to overwrite each other's count). */
   public Failure recordFailure(String emailKey) {
     Instant now = clock.instant();
-    State previous = states.getIfPresent(emailKey);
-    if (previous == null || previous.windowStart().plus(cfg.window()).isBefore(now)) {
-      previous = new State(0, now, null);
-    }
-    int failures = previous.failures() + 1;
-    Instant lockedUntil = null;
-    if (failures >= cfg.freeAttempts()) {
-      List<Duration> steps = cfg.steps();
-      Duration wait = steps.get(Math.min(failures - cfg.freeAttempts(), steps.size() - 1));
-      lockedUntil = now.plus(wait);
-    }
-    states.put(emailKey, new State(failures, previous.windowStart(), lockedUntil));
-    boolean started = lockedUntil != null && failures == cfg.freeAttempts();
-    return new Failure(started, lockedUntil);
+    State updated =
+        states
+            .asMap()
+            .compute(
+                emailKey,
+                (key, old) -> {
+                  State previous =
+                      old == null || old.windowStart().plus(cfg.window()).isBefore(now)
+                          ? new State(0, now, null)
+                          : old;
+                  int failures = previous.failures() + 1;
+                  Instant lockedUntil = null;
+                  if (failures >= cfg.freeAttempts()) {
+                    List<Duration> steps = cfg.steps();
+                    lockedUntil =
+                        now.plus(
+                            steps.get(Math.min(failures - cfg.freeAttempts(), steps.size() - 1)));
+                  }
+                  return new State(failures, previous.windowStart(), lockedUntil);
+                });
+    boolean started = updated.lockedUntil() != null && updated.failures() == cfg.freeAttempts();
+    return new Failure(started, updated.lockedUntil());
   }
 
   public void reset(String emailKey) {

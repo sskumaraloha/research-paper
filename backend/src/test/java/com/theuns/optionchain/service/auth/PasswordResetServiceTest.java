@@ -44,6 +44,8 @@ class PasswordResetServiceTest {
   static final String GOOD = "correct horse battery staple";
   UserRepository users = mock(UserRepository.class);
   PasswordResetTokenRepository resetTokens = mock(PasswordResetTokenRepository.class);
+  com.theuns.optionchain.repo.EmailVerificationTokenRepository emailTokens =
+      mock(com.theuns.optionchain.repo.EmailVerificationTokenRepository.class);
   RefreshTokenRepository refreshTokens = mock(RefreshTokenRepository.class);
   SecurityEventRepository events = mock(SecurityEventRepository.class);
   PasswordEncoder encoder = mock(PasswordEncoder.class);
@@ -70,7 +72,8 @@ class PasswordResetServiceTest {
             new RateLimiter(),
             publisher,
             TestAuthProperties.defaults(),
-            clock);
+            clock,
+            new PendingLinks(emailTokens, resetTokens));
     user = User.register(UUID.randomUUID(), "a@example.test", "a@example.test", "$old", NOW);
     ReflectionTestUtils.setField(user, "id", 7L);
     when(users.findByEmailNormalized("a@example.test")).thenReturn(Optional.of(user));
@@ -153,6 +156,9 @@ class PasswordResetServiceTest {
     assertThat(user.getEmailVerifiedAt()).isEqualTo(NOW); // inbox proven
     verify(refreshTokens).revokeAllForUser(7L, RevokeReason.PASSWORD_RESET, NOW);
     verify(resetTokens).supersedeUnused(7L, NOW); // this token (and any other) now used
+    // Step 3.9 F-B1: an email-change link requested by an attacker dies with the reset
+    verify(emailTokens)
+        .supersedeUnused(7L, com.theuns.optionchain.domain.EmailTokenPurpose.CHANGE_EMAIL, NOW);
     assertThat(lockout.currentWait("a@example.test")).isEmpty();
     ArgumentCaptor<SecurityEvent> event = ArgumentCaptor.forClass(SecurityEvent.class);
     verify(events).save(event.capture());

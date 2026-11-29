@@ -67,4 +67,16 @@ class ClientIpResolverTest {
     org.assertj.core.api.Assertions.assertThat(ClientIpResolver.mask(null)).isNull();
     org.assertj.core.api.Assertions.assertThat(ClientIpResolver.toText(new byte[3])).isNull();
   }
+
+  @org.junit.jupiter.api.Test
+  void rateLimitKeysGroupIpv6By64() {
+    org.assertj.core.api.Assertions.assertThat(
+            ClientIpResolver.rateLimitKey("2001:db8:1:2:aaaa::1"))
+        .isEqualTo(ClientIpResolver.rateLimitKey("2001:db8:1:2:bbbb:cccc:dddd:eeee"))
+        .isEqualTo("2001:db8:1:2::/64");
+    org.assertj.core.api.Assertions.assertThat(ClientIpResolver.rateLimitKey("2001:db8:1:3::1"))
+        .isNotEqualTo(ClientIpResolver.rateLimitKey("2001:db8:1:2::1"));
+    org.assertj.core.api.Assertions.assertThat(ClientIpResolver.rateLimitKey("203.0.113.7"))
+        .isEqualTo("203.0.113.7");
+  }
 }

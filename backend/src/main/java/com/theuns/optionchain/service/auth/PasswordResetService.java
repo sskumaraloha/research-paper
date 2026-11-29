@@ -44,6 +44,7 @@ public class PasswordResetService {
   private final ApplicationEventPublisher publisher;
   private final AuthProperties auth;
   private final Clock clock;
+  private final PendingLinks pendingLinks;
 
   public PasswordResetService(
       UserRepository users,
@@ -57,7 +58,8 @@ public class PasswordResetService {
       RateLimiter rateLimiter,
       ApplicationEventPublisher publisher,
       AuthProperties auth,
-      Clock clock) {
+      Clock clock,
+      PendingLinks pendingLinks) {
     this.users = users;
     this.resetTokens = resetTokens;
     this.refreshTokens = refreshTokens;
@@ -70,6 +72,7 @@ public class PasswordResetService {
     this.publisher = publisher;
     this.auth = auth;
     this.clock = clock;
+    this.pendingLinks = pendingLinks;
   }
 
   /**
@@ -79,7 +82,8 @@ public class PasswordResetService {
    */
   @Transactional
   public void forgot(String email, String clientIp) {
-    rateLimiter.consume("forgot-ip:" + clientIp, auth.rateLimits().forgotPerIp());
+    rateLimiter.consume(
+        "forgot-ip:" + ClientIpResolver.rateLimitKey(clientIp), auth.rateLimits().forgotPerIp());
     String emailNormalized = EmailNormalizer.normalize(email);
     rateLimiter.consume("email:" + emailNormalized, auth.rateLimits().perEmail());
     String raw = tokens.newToken();
@@ -114,7 +118,8 @@ public class PasswordResetService {
    */
   @Transactional
   public void reset(String token, String newPassword, String clientIp, String userAgent) {
-    rateLimiter.consume("reset-ip:" + clientIp, auth.rateLimits().resetPerIp());
+    rateLimiter.consume(
+        "reset-ip:" + ClientIpResolver.rateLimitKey(clientIp), auth.rateLimits().resetPerIp());
     if (!tokens.looksValid(token)) {
       throw new ApiException(ProblemType.TOKEN_INVALID, INVALID);
     }
@@ -139,7 +144,8 @@ public class PasswordResetService {
     String to = user.getEmail();
     // Bulk updates first (they clear the persistence context), then reload the user.
     int revoked = refreshTokens.revokeAllForUser(userId, RevokeReason.PASSWORD_RESET, now);
-    resetTokens.supersedeUnused(userId, now); // marks this token used, and any other open one
+    // Marks this token used, any other open reset link, and open email-change links (F-B1).
+    pendingLinks.invalidateAll(userId, now);
     User managed = users.findById(userId).orElseThrow();
     managed.changePassword(hash, now);
     if (managed.getEmailVerifiedAt() == null) {

@@ -89,7 +89,8 @@ public class LoginService {
    */
   public Credentials authenticate(
       String email, String password, String clientIp, String userAgent) {
-    rateLimiter.consume("login-ip:" + clientIp, auth.rateLimits().loginPerIp());
+    rateLimiter.consume(
+        "login-ip:" + ClientIpResolver.rateLimitKey(clientIp), auth.rateLimits().loginPerIp());
     String emailKey = EmailNormalizer.normalize(email);
     Optional<Duration> wait = lockout.currentWait(emailKey);
     if (wait.isPresent()) {

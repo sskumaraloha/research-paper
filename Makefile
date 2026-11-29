@@ -13,7 +13,7 @@ MVNW    = cd $(BE) && ./mvnw -B
 ITS_FLAG = $(if $(SKIP_ITS),-DskipITs,)
 
 .DEFAULT_GOAL := help
-.PHONY: help up down be-run be-test fe-dev fe-build fe-test e2e lint-all migrate check-fe check-be
+.PHONY: help up down be-run be-test fe-dev fe-build fe-test e2e e2e-account lint-all migrate check-fe check-be
 
 help: ## List the targets
 	@echo "Frontend dir: $(or $(FE_DIR),<not found - set FE_DIR>)"
@@ -51,6 +51,10 @@ fe-test: check-fe ## Frontend unit tests (Vitest)
 
 e2e: fe-build ## Build, then Playwright end-to-end tests against the built extension
 	cd $(FE_DIR) && pnpm --filter @ocl/extension test:e2e
+
+e2e-account: check-fe ## Account e2e against the running local backend (needs `make up` + `make be-run`)
+	cd $(FE_DIR) && OCL_API_BASE_URL=http://localhost:8080 pnpm --filter @ocl/extension build && \
+	  OCL_E2E_BACKEND=1 OCL_API_BASE_URL=http://localhost:8080 pnpm --filter @ocl/extension exec playwright test e2e/account.spec.ts --trace off
 
 lint-all: check-fe check-be ## Format/lint/type checks: frontend (Prettier, ESLint, tsc) + backend (Spotless, Enforcer)
 	cd $(FE_DIR) && pnpm run format:check && pnpm lint && pnpm typecheck

@@ -77,3 +77,64 @@ jobs:
       - run: corepack enable
       # Reads the lockfile only; suppressions in audit-suppressions.json (docs/CI.md section 4).
       - run: node scripts/audit-js.mjs
+
+  e2e-account:
+    # Step 3.8 acceptance: the built extension against the REAL backend (backend branch, profile
+    # local) with MySQL 8.4 + Mailpit from backend/docker-compose.yml - the same stack as `make up`.
+    name: account e2e (extension + real backend + Mailpit)
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the backend branch next to it
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: backend
+          path: rp-backend
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: rp-backend/backend/pom.xml
+      - name: Start MySQL + Mailpit (make up)
+        run: docker compose -f rp-backend/backend/docker-compose.yml up -d --wait
+      - name: Start the backend (profile local, like make be-run)
+        working-directory: rp-backend/backend
+        run: |
+          nohup ./mvnw -B -q spring-boot:run -Dspring-boot.run.profiles=local > "$RUNNER_TEMP/backend.log" 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -fsS http://localhost:8080/actuator/health/readiness >/dev/null 2>&1; then echo "backend ready after ${i}x2 s"; exit 0; fi
+            sleep 2
+          done
+          echo "backend did not become ready"; tail -n 100 "$RUNNER_TEMP/backend.log"; exit 1
+      - name: Build the extension against the local backend
+        run: pnpm --filter @ocl/extension build
+        env:
+          OCL_API_BASE_URL: http://localhost:8080
+      - name: Install Playwright's Chromium (same version as @playwright/test)
+        run: pnpm --filter @ocl/extension exec playwright install --with-deps chromium
+      - name: Account e2e (register -> Mailpit link -> verify -> login -> sessions -> logout)
+        run: pnpm --filter @ocl/extension exec playwright test e2e/account.spec.ts --trace off
+        env:
+          OCL_E2E_BACKEND: '1'
+          OCL_API_BASE_URL: http://localhost:8080
+          OCL_E2E_MAILPIT: http://localhost:8025
+      - name: Backend log (on failure)
+        if: failure()
+        run: |
+          tail -n 200 "$RUNNER_TEMP/backend.log" || true
+          docker compose -f rp-backend/backend/docker-compose.yml logs --tail 100 || true

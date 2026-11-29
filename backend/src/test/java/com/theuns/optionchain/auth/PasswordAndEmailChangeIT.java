@@ -489,4 +489,59 @@ class PasswordAndEmailChangeIT {
     assertProblem(confirmEmail(verifyToken), HttpStatus.BAD_REQUEST, "token-invalid");
     assertThat(body(me(access)).path("email").asText()).isEqualTo(email);
   }
+
+  // ---------------------------------------------------------------- Step 3.9 security review
+
+  /**
+   * F-B1 (High): an attacker who once had the password requests an email change to their own
+   * address. Every recovery action of the victim must kill that link.
+   */
+  @Test
+  void securityReview_emailChangeLinkDiesWithResetPasswordChangeAndLogoutAll() throws Exception {
+    for (String recovery : List.of("reset", "change-password", "logout-all")) {
+      String victim = newUser(true);
+      String attackerInbox = uniqueEmail();
+      String attackerAccess = session(victim, PASSWORD).path("accessToken").asText();
+      assertThat(changeEmail(attackerAccess, attackerInbox, PASSWORD).getStatusCode())
+          .isEqualTo(HttpStatus.ACCEPTED);
+      String link = tokenFromMail(attackerInbox, "Confirm your new email address", 1);
+
+      switch (recovery) {
+        case "reset" -> {
+          forgot(victim);
+          String resetToken = tokenFromMail(victim, RESET_SUBJECT, 3);
+          assertThat(reset(resetToken, NEW_PASSWORD).getStatusCode())
+              .isEqualTo(HttpStatus.NO_CONTENT);
+        }
+        case "change-password" -> {
+          String victimAccess = session(victim, PASSWORD).path("accessToken").asText();
+          assertThat(changePassword(victimAccess, PASSWORD, NEW_PASSWORD).getStatusCode())
+              .isEqualTo(HttpStatus.NO_CONTENT);
+        }
+        default -> {
+          String victimAccess = session(victim, PASSWORD).path("accessToken").asText();
+          assertThat(
+                  send(HttpMethod.POST, "/api/v1/auth/logout-all", "", victimAccess)
+                      .getStatusCode())
+              .isEqualTo(HttpStatus.NO_CONTENT);
+        }
+      }
+      assertProblem(confirmEmail(link), HttpStatus.BAD_REQUEST, "token-invalid");
+      assertThat(users.findByEmailNormalized(victim)).as(recovery).isPresent();
+      assertThat(users.findByEmailNormalized(attackerInbox)).as(recovery).isEmpty();
+    }
+  }
+
+  @Test
+  void securityReview_passwordChangeKillsAnOpenResetLink() throws Exception {
+    String email = newUser(true);
+    forgot(email);
+    String resetToken = tokenFromMail(email, RESET_SUBJECT, 2);
+    String access = session(email, PASSWORD).path("accessToken").asText();
+    assertThat(changePassword(access, PASSWORD, NEW_PASSWORD).getStatusCode())
+        .isEqualTo(HttpStatus.NO_CONTENT);
+    assertProblem(
+        reset(resetToken, "yet another long passphrase"), HttpStatus.BAD_REQUEST, "token-invalid");
+    assertThat(login(email, NEW_PASSWORD).getStatusCode()).isEqualTo(HttpStatus.OK);
+  }
 }

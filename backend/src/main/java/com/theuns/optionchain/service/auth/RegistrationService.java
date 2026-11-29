@@ -82,7 +82,9 @@ public class RegistrationService {
   /** Always returns normally (202 CHECK_EMAIL) unless the request itself is invalid or limited. */
   @Transactional
   public void register(RegisterCommand cmd) {
-    rateLimiter.consume("register-ip:" + cmd.clientIp(), auth.rateLimits().registerPerIp());
+    rateLimiter.consume(
+        "register-ip:" + ClientIpResolver.rateLimitKey(cmd.clientIp()),
+        auth.rateLimits().registerPerIp());
     String emailNormalized = EmailNormalizer.normalize(cmd.email());
 
     if (!app.legal().termsVersion().equals(cmd.acceptedTermsVersion())

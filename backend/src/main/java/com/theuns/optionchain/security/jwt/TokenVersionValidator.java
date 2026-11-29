@@ -49,6 +49,13 @@ public class TokenVersionValidator implements OAuth2TokenValidator<Jwt> {
       return OAuth2TokenValidatorResult.failure(STALE);
     }
     Optional<Integer> current = caching ? cache.get(subject, this::load) : load(subject);
+    // Step 3.9: a token newer than the cached version was issued after a version bump (password
+    // change -> refresh). Reload instead of rejecting it for the rest of the cache window - which
+    // made the client's single retry fail and signed the user out.
+    if (caching && current.isPresent() && tokenVersion.intValue() > current.get()) {
+      cache.invalidate(subject);
+      current = cache.get(subject, this::load);
+    }
     return current.isPresent() && current.get() == tokenVersion.intValue()
         ? OAuth2TokenValidatorResult.success()
         : OAuth2TokenValidatorResult.failure(STALE);

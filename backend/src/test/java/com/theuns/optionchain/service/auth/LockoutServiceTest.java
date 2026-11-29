@@ -68,4 +68,40 @@ class LockoutServiceTest {
     lockout.reset("nobody@x.test");
     assertThat(lockout.currentWait("nobody@x.test")).isEmpty();
   }
+
+  @org.junit.jupiter.api.Test
+  void parallelFailuresAreAllCounted() throws Exception {
+    LockoutService lockout =
+        new LockoutService(
+            com.theuns.optionchain.support.TestAuthProperties.defaults(),
+            java.time.Clock.fixed(
+                java.time.Instant.parse("2026-11-29T10:00:00Z"), java.time.ZoneOffset.UTC));
+    int threads = 16;
+    java.util.concurrent.ExecutorService pool =
+        java.util.concurrent.Executors.newFixedThreadPool(threads);
+    java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+    java.util.List<java.util.concurrent.Future<LockoutService.Failure>> results =
+        new java.util.ArrayList<>();
+    for (int i = 0; i < threads; i++) {
+      results.add(
+          pool.submit(
+              () -> {
+                start.await();
+                return lockout.recordFailure("race@example.test");
+              }));
+    }
+    start.countDown();
+    int lockStarts = 0;
+    for (var f : results) {
+      if (f.get().lockStarted()) {
+        lockStarts++;
+      }
+    }
+    pool.shutdown();
+    // 16 failures counted: exactly one of them started the lock (the 5th), none were lost.
+    org.assertj.core.api.Assertions.assertThat(lockStarts).isEqualTo(1);
+    lockout.recordFailure("race@example.test"); // 17th: last step (1 h) repeats
+    org.assertj.core.api.Assertions.assertThat(lockout.currentWait("race@example.test"))
+        .hasValue(java.time.Duration.ofHours(1));
+  }
 }

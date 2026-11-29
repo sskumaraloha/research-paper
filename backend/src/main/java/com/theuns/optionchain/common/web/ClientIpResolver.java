@@ -58,6 +58,24 @@ public class ClientIpResolver {
     }
   }
 
+  /**
+   * Rate-limit key for a client address (Step 3.9): IPv4 as is, IPv6 by its /64 prefix - one
+   * customer usually owns a whole /64, so per-address buckets would be trivially bypassed.
+   */
+  public static String rateLimitKey(String ip) {
+    byte[] bytes = toBytes(ip);
+    if (bytes == null || bytes.length != 16) {
+      return String.valueOf(ip);
+    }
+    StringBuilder prefix = new StringBuilder();
+    for (int i = 0; i < 8; i += 2) {
+      prefix
+          .append(Integer.toHexString(((bytes[i] & 0xff) << 8) | (bytes[i + 1] & 0xff)))
+          .append(':');
+    }
+    return prefix.append(":/64").toString();
+  }
+
   /** Stored bytes -> text (export: it is the user's own data). Null-safe. */
   public static String toText(byte[] ip) {
     if (ip == null || (ip.length != 4 && ip.length != 16)) {

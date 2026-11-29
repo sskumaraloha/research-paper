@@ -758,6 +758,7 @@ changed shape can be migrated on read.
 | `kite.session` | `{v, accessToken, apiKey, kiteUserId, loginAt}` | Token exchange (KITE-04) | Disconnect, expiry, forget, restart |
 | `kite.status` | `{v, state, since, error?}` (KITE-08 state machine snapshot, rebuilt by the service worker on wake) | Status machine | Restart |
 | `auth.access` | `{v, accessToken, expiresAt}` (backend JWT, ADR-019) | Login/refresh | Logout, restart |
+| `ai.cooldown` | `{v, until, level}` (AI failure cooldown, AI_DESIGN 8.3; added Step 1.6) | AI client | Expiry, restart |
 | `kite.loginState` | `{v, state, createdAt}` (Kite login CSRF state, KITE_INTEGRATION_DESIGN 3.3; added Step 1.4) | Login prepare | Login complete, TTL, restart |
 
 `vault.unlocked` note: chrome.storage only stores JSON, so a `CryptoKey`

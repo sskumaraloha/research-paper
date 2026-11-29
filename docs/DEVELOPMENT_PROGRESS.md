@@ -23,7 +23,7 @@ Single source of truth for step status. Read before every step, update after
 
 ## Current step
 
-Step 1.8 done - Phase 1 (design) complete; Steps 1.1-1.8 pushed to frontend and backend. **Waiting for owner approval of the Phase 1 checklist below** (W1).
+Step 1.8 done - Phase 1 (design) complete; Steps 1.1-1.8 pushed to frontend and backend. Phase 1 checklist answered by owner 2026-11-29 and pushed. Waiting for the owner to start Step 2.0a and/or 4.0a (W1).
 
 Note: the owner's pack numbering differs from DEVELOPMENT_ROADMAP.md (roadmap 1.3 = message bus/logger/storage wrappers; owner's 1.3 = data design). Owner's pack is followed; roadmap to be re-aligned when the pack's step list is shared (U-26).
 
@@ -74,6 +74,8 @@ Status: Not started.
 
 Decisions made or proposed during Phase 1 that need the owner's yes/no.
 "Agent" = chosen by the agent (often owner-delegated); recommendation in the last column.
+
+Owner answered on 2026-11-29: items 1, 3-17 approved (see Unresolved table); item 2 (ADR-020) rejected (manual load tests); item 12 replaced by U-38 / ADR-022 / ADR-023. Open before Phase 10: AI_DESIGN revision for ADR-023.
 
 | # | Item | Source | Made by | Recommendation |
 |---|---|---|---|---|
@@ -130,6 +132,13 @@ None (no code yet).
 | 2026-11-28 | Kite redirect test: owner does a quick console check now, full login test at Step 4.2 | Agent recommendation | B-4 |
 | 2026-11-28 | Backend token storage in extension: access in memory + storage.session, refresh in storage.local (ADR-019) | Owner (Step 1.2) | ADR-019 |
 | 2026-11-29 | `journal_entries` from the Step 1.3 list NOT created in MySQL because of ADR-006 (owner); journal in IndexedDB | Agent (follows ADR-006) | U-30 |
+| 2026-11-29 | Commit and push owner answers, ADR-021..023, CLAUDE.md A4 change, Nifty 50 reference file ("push all") | Owner | - |
+| 2026-11-29 | CLAUDE.md A4 changed: opt-in, labelled AI strike/trade recommendations (personal use) | Owner | ADR-023 |
+| 2026-11-29 | Load tests manual by owner; ADR-020 rejected; BL tests removed from CI | Owner | TEST_STRATEGY 2.6 |
+| 2026-11-29 | Owner answers to the Phase 1 questions (U-36, U-37, U-24, U-25, ADR-009..018 approved, U-34, U-9, D4/U-8, U-6, U-30..U-35, D13, D6, D7, D8) - recorded in Unresolved table and docs | Owner | Phase 1 checklist |
+| 2026-11-29 | UI-11 order hand-off dropped (owner: "do not run the trade") | Owner | U-38, ADR-022 |
+| 2026-11-29 | Product scope: personal use only (D7) - no public Chrome Web Store listing | Owner | ADR-021 |
+| 2026-11-29 | Nifty 50 constituents from owner-supplied ind_nifty50list.csv (50 rows) stored in docs/reference | Owner | EXTERNAL_FACTS B |
 | 2026-11-29 | Commit and push Steps 1.7 and 1.8 ("push all") | Owner | - |
 | 2026-11-29 | openapi.yaml draft lives only on the backend branch (code path backend/...); docs stay identical on both branches | Agent (Step 1.7, AS-1/AS-2) | API_CONTRACTS 1 |
 | 2026-11-29 | Popup = status + Open app (sidePanel.open on click); options page = settings; no content script (ADR-008) | Agent (Step 1.7, owner surfaces) | FRONTEND_DESIGN 1 |
@@ -167,44 +176,46 @@ Formal ADRs go in docs/DECISIONS.md.
 | U-3 | Node.js version to pin for the extension (not stated in CLAUDE.md). |
 | U-4 | RESOLVED -> ADR-003 (account optional). |
 | U-5 | RESOLVED -> ADR-006 (journal local only; ADR-004 superseded). |
-| U-6 | Google sign-in and TOTP 2FA: first release or later? |
+| U-6 | RESOLVED 2026-11-29 (owner): later (not in first release). Was: Google sign-in and TOTP 2FA: first release or later? |
 | U-7 | Are news sentiment (ADV-07) and Kite-page content scripts (ADV-08) in scope? |
-| U-8 | Account deletion: hard delete or grace period; security-log retention after deletion. |
-| U-9 | Email-sending provider for verification/reset mails. |
-| U-10 | SEBI position on "signals"/market stance (Part F D7 - not yet provided). |
-| U-11 | Backend hosting and operator. |
+| U-8 | RESOLVED 2026-11-29 (owner): GRACE_PERIOD of 7 days; post-deletion retention default = anonymous deletion record only (agent default, owner may change). Was: Account deletion: hard delete or grace period; security-log retention after deletion. |
+| U-9 | RESOLVED 2026-11-29 (owner): Google SMTP; credentials added later by owner - dummy values in config until then (never committed). Was: Email-sending provider for verification/reset mails. |
+| U-10 | RESOLVED 2026-11-29 (owner): follows D7 (personal use only); neutral educational wording kept. Was: SEBI position on "signals"/market stance (Part F D7 - not yet provided). |
+| U-11 | RESOLVED 2026-11-29 (owner): owner-operated VPS (provider later). Was: Backend hosting and operator. |
 | U-12 | AI kill switch: may the extension fetch any remote config flag at all (privacy, A1)? |
 | U-13 | RESOLVED 2026-11-28 -> ADR-001 (Kite api_secret in browser, encrypted). |
 | U-14 | RESOLVED -> ADR-002. |
-| U-15 | SEBI 30-day education price-data lag (circular 08-May-2026) vs a product that shows live data and calls itself educational - legal review needed (links U-10 / Part F D7). |
+| U-15 | RESOLVED 2026-11-29 (owner): follows D7 (personal use only). Was: SEBI 30-day education price-data lag (circular 08-May-2026) vs a product that shows live data and calls itself educational - legal review needed (links U-10 / Part F D7). |
 | U-16 | RESOLVED -> ADR-005 (offscreen, WORKERS reason; spike before Step 5.3). |
 | U-17 | RESOLVED -> owner kept A1 unchanged (ADR-006). |
-| D6 | (Part F) May Kite-derived numbers be sent to Google Gemini (free and/or paid tier)? See COMPLIANCE_ANALYSIS section 5. |
-| D7 | (Part F) SEBI: permitted wording; RA rules, finfluencer rules, 30-day education lag. See COMPLIANCE_ANALYSIS section 7. Links U-10, U-15. |
+| D6 | RESOLVED 2026-11-29 (owner): allowed, including the Gemini free tier (owner accepts the free-tier data-use terms shown to users); U-21/U-22 terms still to be read. Was: (Part F) May Kite-derived numbers be sent to Google Gemini (free and/or paid tier)? See COMPLIANCE_ANALYSIS section 5. |
+| D7 | RESOLVED 2026-11-29 (owner): owner: "which is legal for personal use only - do that" -> product is for the owner's personal use only, not public distribution (agent draws no legal conclusion); see ADR-021. Was: (Part F) SEBI: permitted wording; RA rules, finfluencer rules, 30-day education lag. See COMPLIANCE_ANALYSIS section 7. Links U-10, U-15. |
 | U-18 | RESOLVED -> ADR-007 (ES256). |
 | U-19 | RESOLVED -> ADR-019 (refresh token in storage.local, owner's Step 1.2). |
 | U-20 | RESOLVED -> ADR-008 (skip in first release). U-7 still open for ADV-07. |
 | U-21 | Kite Connect terms of use not yet read - third-party use, storage, transmission rules. Owner to paste. |
 | U-22 | Exchange data policies for showing real-time data and derived analytics to the subscriber. |
 | U-23 | DPDP Rules details: breach deadlines, children's data, grievance timelines. |
-| U-24 | Keep React 18 (last release 18.3.1, 2024-04-26) or move to React 19 (19.3.1)? ADR-009. |
-| U-25 | Keep Spring Boot 3.5.x (last release 3.5.16, 2026-06-25; free-support status NOT VERIFIED) or move to 4.x (4.2.0)? ADR-010. |
+| U-24 | RESOLVED 2026-11-29 (owner): React 18 (stay with CLAUDE.md; owner delegated "or which is best" - 18 kept, no CLAUDE.md change needed). Was: Keep React 18 (last release 18.3.1, 2024-04-26) or move to React 19 (19.3.1)? ADR-009. |
+| U-25 | RESOLVED 2026-11-29 (owner): Spring Boot 3.5.x (stay with CLAUDE.md). Was: Keep Spring Boot 3.5.x (last release 3.5.16, 2026-06-25; free-support status NOT VERIFIED) or move to 4.x (4.2.0)? ADR-010. |
 | U-26 | Share the pack's Phase 1-14 step list so the roadmap follows it. |
-| D4 | (Part F, not provided) Account deletion policy - AUTH_DESIGN section 10 supports IMMEDIATE and GRACE_PERIOD via config. Links U-8. |
-| U-27 | Approve extra endpoint POST /api/v1/auth/reauth (recent authentication for export/sensitive actions)? |
+| D4 | RESOLVED 2026-11-29 (owner): GRACE_PERIOD, 7 days (same as U-8). Was: (Part F, not provided) Account deletion policy - AUTH_DESIGN section 10 supports IMMEDIATE and GRACE_PERIOD via config. Links U-8. |
+| U-27 | RESOLVED 2026-11-29 (owner): approved (part of U-34). Was: Approve extra endpoint POST /api/v1/auth/reauth (recent authentication for export/sensitive actions)? |
 | U-28 | Common-password deny-list source and size (licence, W8). |
 | U-29 | Verify Google OIDC values and chrome.identity.getAuthToken details before ACC-10. |
-| U-30 | Step 1.3 listed `journal_entries` in MySQL; ADR-006 keeps the journal browser-only. Confirm ADR-006 stands (not created) or new ADR + A1 change. |
-| U-31 | May alert thresholds (price levels, PCR/OI-% values) sync to the backend `alert_rules`? Default: shape only, no threshold. |
-| U-32 | IndexedDB instruments: per-day stores `instruments_{yyyy-mm-dd}` (owner spec) vs single store keyed by tradingDate (recommended, DATA_DESIGN 3.1). |
-| U-34 | Approve 12 proposed endpoints (API_CONTRACTS 2: legal/versions, reauth (U-27), cancel-deletion, PATCH /me, consents, unlink Google, preferences GET/PUT/DELETE, alert-rules GET/PUT/DELETE). |
-| U-35 | Chain table side order: calls left / puts right (NSE convention) assumed - confirm (FRONTEND_DESIGN O-1). |
-| ADR-020 | Approve Gatling as load-test tool (k6 fallback). |
-| U-36 | Approve re-inserted foundation steps 2.0a-c (backend) and 4.0a-d (extension) and their numbering (IMPLEMENTATION_PLAN 1). |
-| U-37 | Java base package name (IMPLEMENTATION_PLAN O-1). |
-| D8 | (Part F, not provided) AI guard mode for advice-like output: warn or block. Default block. AI_DESIGN 6.2. |
-| D13 | Kite redirect fallback if chromiumapp.org login fails (Step 4.2): F1 owner-hosted static reflector page (request_token passes owner host - A1 interpretation) or F2 loopback + declarativeNetRequest (no server). KITE_INTEGRATION_DESIGN 1.5. |
-| U-33 | Recovery codes: plain SHA-256 (AUTH_DESIGN) or HMAC-SHA-256 with a server key? |
+| U-30 | RESOLVED 2026-11-29 (owner): ADR-006 stands - no journal table. Was: Step 1.3 listed `journal_entries` in MySQL; ADR-006 keeps the journal browser-only. Confirm ADR-006 stands (not created) or new ADR + A1 change. |
+| U-31 | RESOLVED 2026-11-29 (owner): shape only, no thresholds. Was: May alert thresholds (price levels, PCR/OI-% values) sync to the backend `alert_rules`? Default: shape only, no threshold. |
+| U-32 | RESOLVED 2026-11-29 (owner): single instruments store. Was: IndexedDB instruments: per-day stores `instruments_{yyyy-mm-dd}` (owner spec) vs single store keyed by tradingDate (recommended, DATA_DESIGN 3.1). |
+| U-34 | RESOLVED 2026-11-29 (owner): all 12 proposed endpoints approved (incl. U-27). Was: Approve 12 proposed endpoints (API_CONTRACTS 2: legal/versions, reauth (U-27), cancel-deletion, PATCH /me, consents, unlink Google, preferences GET/PUT/DELETE, alert-rules GET/PUT/DELETE). |
+| U-35 | RESOLVED 2026-11-29 (owner): calls left, puts right. Was: Chain table side order: calls left / puts right (NSE convention) assumed - confirm (FRONTEND_DESIGN O-1). |
+| ADR-020 | RESOLVED 2026-11-29 (owner): rejected - owner will load-test manually. Was: Approve Gatling as load-test tool (k6 fallback). |
+| U-36 | RESOLVED 2026-11-29 (owner): approved - foundation steps 2.0a-c and 4.0a-d added. Was: Approve re-inserted foundation steps 2.0a-c (backend) and 4.0a-d (extension) and their numbering (IMPLEMENTATION_PLAN 1). |
+| U-38 | RESOLVED 2026-11-29 (owner): (a) show/copy strike - yes; (b) AI recommendations wanted -> CLAUDE.md A4 changed (ADR-023). Was: Owner (answer 14): "do not run the trade, just suggest the strike price". (a) Order hand-off (UI-11, offsite basket) is dropped - recorded. (b) "Suggest the strike price": if this means recommending a strike to trade, it conflicts with CLAUDE.md A4 and the AI rules; needs owner clarification (show/copy strike vs recommend). |
+| U-39 | RESOLVED 2026-11-29 (owner): owner will host on a VPS of their choice (provider later). Was: U-11 hosting: owner answered "ok" - actual host/operator still needed before 14.1. |
+| U-37 | RESOLVED 2026-11-29 (owner): `com.theuns.optionchain` confirmed. Was: Java base package name (IMPLEMENTATION_PLAN O-1). |
+| D8 | RESOLVED 2026-11-29 (owner): warn (show the answer with a warning banner); guard default changed to warn. Was: (Part F, not provided) AI guard mode for advice-like output: warn or block. Default block. AI_DESIGN 6.2. |
+| D13 | RESOLVED 2026-11-29 (owner): F2 (loopback + declarativeNetRequest) pre-approved if the chromiumapp.org login fails at Step 4.2. Was: Kite redirect fallback if chromiumapp.org login fails (Step 4.2): F1 owner-hosted static reflector page (request_token passes owner host - A1 interpretation) or F2 loopback + declarativeNetRequest (no server). KITE_INTEGRATION_DESIGN 1.5. |
+| U-33 | RESOLVED 2026-11-29 (owner): HMAC-SHA-256 with server key. Was: Recovery codes: plain SHA-256 (AUTH_DESIGN) or HMAC-SHA-256 with a server key? |
 
 ## NOT VERIFIED facts
 

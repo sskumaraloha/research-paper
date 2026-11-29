@@ -626,6 +626,8 @@ Kite issue); network error -> OFFLINE.
 
 ## 7. Order window (UI-11; A3)
 
+> **Removed from scope 2026-11-29 (ADR-022, owner: "do not run the trade").** Kept below for history only; K11 is not built.
+
 ### 7.1 Mechanism
 
 | Option | Verdict |

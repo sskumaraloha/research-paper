@@ -265,7 +265,7 @@ Option 2.
 ## ADR-009: Frontend stack - React 18 + Vite + TypeScript (strict)
 
 - **Date:** 2026-11-28
-- **Status:** Accepted (FIXED by owner in CLAUDE.md); version question U-24 open
+- **Status:** Accepted (FIXED by owner in CLAUDE.md); U-24 resolved 2026-11-29: React 18
 
 ### Context
 CLAUDE.md fixes the extension stack to React 18 + Vite + TypeScript strict.
@@ -293,7 +293,7 @@ Vite gives fast builds and a plugin for MV3 (ADR-011).
 ## ADR-010: Backend stack - Java 21 + Spring Boot 3.x + MySQL 8 + Maven
 
 - **Date:** 2026-11-28
-- **Status:** Accepted (FIXED by owner in CLAUDE.md); version questions U-25 open
+- **Status:** Accepted (FIXED by owner in CLAUDE.md); U-25 resolved 2026-11-29: Spring Boot 3.5.x
 
 ### Context
 CLAUDE.md fixes Java 21 LTS, Spring Boot 3.x (latest stable 3.x), MySQL 8.x,
@@ -322,7 +322,7 @@ docker-compose (B3).
 ## ADR-011: MV3 build tooling for Vite
 
 - **Date:** 2026-11-28 (maintenance check date)
-- **Status:** Accepted
+- **Status:** Accepted (owner approved 2026-11-29)
 
 ### Context
 The extension has several entry points (service worker, side panel, popup,
@@ -362,7 +362,7 @@ recorded as a new ADR if used.
 ## ADR-012: React state management for high-frequency ticks + backend calls
 
 - **Date:** 2026-11-28
-- **Status:** Accepted
+- **Status:** Accepted (owner approved 2026-11-29)
 
 ### Context
 The chain table can show hundreds of cells (e.g. 2 x window strikes x ~8
@@ -407,7 +407,7 @@ Plus, for backend calls: **TanStack Query** vs hand-written fetch state.
 ## ADR-013: Charts library
 
 - **Date:** 2026-11-28
-- **Status:** Accepted
+- **Status:** Accepted (owner approved 2026-11-29)
 
 ### Context
 Charts needed (UI-05): OI by strike (CE vs PE bars), OI change by strike,
@@ -448,7 +448,7 @@ checklist item).
 ## ADR-014: IndexedDB wrapper
 
 - **Date:** 2026-11-28
-- **Status:** Accepted
+- **Status:** Accepted (owner approved 2026-11-29)
 
 ### Context
 IndexedDB stores instruments (tens of thousands of rows per day, bulk
@@ -480,7 +480,7 @@ are easy to test; smallest dependency.
 ## ADR-015: JWT library (backend)
 
 - **Date:** 2026-11-28
-- **Status:** Accepted
+- **Status:** Accepted (owner approved 2026-11-29)
 
 ### Context
 ADR-007 chose ES256 access tokens. We must issue and validate JWTs.
@@ -509,7 +509,7 @@ code to review), BOM-managed versions (W8), algorithm allow-list configurable
 ## ADR-016: MySQL primary key strategy
 
 - **Date:** 2026-11-28
-- **Status:** Accepted
+- **Status:** Accepted (owner approved 2026-11-29)
 
 ### Context
 InnoDB stores rows in primary-key order (clustered index). Random keys (UUIDv4)
@@ -544,7 +544,7 @@ security events, token hashes) have no `public_id`.
 ## ADR-017: Email delivery
 
 - **Date:** 2026-11-28
-- **Status:** Accepted for architecture; production provider **Proposed** (needs U-9 / U-11)
+- **Status:** Accepted for architecture; production provider: Google SMTP (owner, U-9, 2026-11-29; credentials later, dummy until then)
 
 ### Context
 Transactional emails only (verification, reset, email change, security
@@ -579,7 +579,7 @@ Local: **Mailpit** (catches all mail, web UI) vs a real test inbox.
 ## ADR-018: Rate limiting
 
 - **Date:** 2026-11-28
-- **Status:** Accepted
+- **Status:** Accepted (owner approved 2026-11-29)
 
 ### Context
 B4 requires rate limiting on all auth endpoints. Maven Central check
@@ -639,7 +639,7 @@ Option 1 (specified by the owner in Step 1.2).
 ## ADR-020: Load-test tool for backend auth endpoints
 
 - **Date:** 2026-11-29
-- **Status:** Proposed (Step 1.8) - owner approval needed
+- **Status:** Rejected 2026-11-29 (owner: load testing will be done manually by the owner)
 
 ### Context
 TEST_STRATEGY.md requires a basic load test for auth endpoints (login,
@@ -659,4 +659,76 @@ the first load-test step (2.5). Runs nightly/on demand, not per PR.
 ### Consequences
 - `backend/src/gatling/` scenarios; `backend-load.yml` workflow.
 - If rejected, k6 is the fallback; TEST_STRATEGY 2.6 criteria stay the same.
+
+## ADR-021: Product scope - personal use only
+
+- **Date:** 2026-11-29
+- **Status:** Accepted (owner, answer to D7)
+
+### Context
+D7 asked whether SEBI rules (research-analyst definitions, finfluencer rules,
+30-day education price-data lag) allow a public tool showing live data and a
+market-stance reading. The owner answered: "which is legal for personal use
+only - do that".
+
+### Options
+1. Public distribution (Chrome Web Store listing) - needs legal review of D7.
+2. **Personal use only** - the owner runs the extension for their own Kite account.
+
+### Decision
+Option 2. The agent draws no legal conclusion; this records the owner's scope choice.
+
+### Consequences
+- Roadmap 14.5 (public store submission) is replaced by private/unlisted or
+  load-unpacked distribution for the owner; any wider release needs a new ADR and D7 legal review.
+- Educational, non-advice wording (A4) and disclaimers stay unchanged - CLAUDE.md is not changed.
+- The backend still supports accounts (personal use may still use sync across browsers).
+
+## ADR-022: No order hand-off to Kite
+
+- **Date:** 2026-11-29
+- **Status:** Accepted (owner, answer 14: "do not run the trade")
+
+### Context
+UI-11 planned Buy/Sell buttons that open Kite's offsite basket for the user to confirm (A3-compliant).
+
+### Decision
+Dropped. The product does not open Kite's order window or build baskets.
+
+### Consequences
+- UI-11, KITE_INTEGRATION_DESIGN section 7, K11, `order.handoff.*` messages, the hand-off page, the payoff-builder hand-off and roadmap step 8.5 are removed from scope.
+- The "Offsite orders" page no longer needs to be pasted.
+- Owner's "just suggest the strike price" is open (U-38): showing or copying a strike/tradingsymbol is fine; recommending a strike to trade conflicts with A4.
+
+## ADR-023: AI strike/trade recommendations (changes CLAUDE.md A4)
+
+- **Date:** 2026-11-29
+- **Status:** Accepted (owner: "change rule because I need the recommendation from the AI")
+
+### Context
+A4 banned buy/sell recommendations everywhere. The owner wants the AI to
+recommend strikes. The product is for personal use only (ADR-021); orders are
+still never placed by the product (A3).
+
+### Options
+1. Keep A4 - AI explains only; user copies strike/symbol (U-38 option a).
+2. **Opt-in AI recommendations** with mandatory labelling, data time,
+   assumptions and risk, rule-based analytics stay descriptive.
+3. Recommendations everywhere (analytics + AI) - rejected: mixes the
+   deterministic engine with opinions and removes the user's control.
+
+### Decision
+Option 2; CLAUDE.md A4 rewritten accordingly (2026-11-29). Option 1's
+"show/copy strike" (U-38 a) is also built.
+
+### Consequences
+- AI_DESIGN needs a revision before Phase 10: new "recommend" template and
+  output schema (strike, side, reasoning, assumptions, max loss, invalidation
+  level, dataAsOf), switch + one-time acknowledgement in Settings (off by
+  default), system rules split (explain mode vs recommend mode), guard (D8
+  warn) applies to explain mode only, risk text under every suggestion.
+- ANALYTICS_DESIGN (stance) is unchanged - still descriptive.
+- Disclaimer text (LEG-01) must say suggestions are AI-generated, may be
+  wrong, and the user alone decides and places any trade in Kite.
+- Any wider (non-personal) release would need this ADR and D7 re-opened.
 

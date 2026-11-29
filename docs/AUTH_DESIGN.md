@@ -54,7 +54,7 @@ app:
       recovery-codes: 10
       secret-encryption-keys: ${TOTP_KEYS}   # AES-256-GCM keys with key ids
     deletion:
-      mode: ${ACCOUNT_DELETION_MODE:IMMEDIATE}   # IMMEDIATE | GRACE_PERIOD - per D4 [UBD]
+      mode: ${ACCOUNT_DELETION_MODE:GRACE_PERIOD}   # IMMEDIATE | GRACE_PERIOD - D4 resolved 2026-11-29: GRACE_PERIOD 7 days
       grace-period: P7D                          # used only in GRACE_PERIOD mode
     cors:
       allowed-origins: ${EXTENSION_ORIGINS}       # chrome-extension://<prod-id>,chrome-extension://<dev-id>

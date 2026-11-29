@@ -680,9 +680,8 @@ and `order-handoff.html` only submits on a user click.
 ## 8. Market closed / pre-open / holiday behaviour
 
 Status comes from MKT-07 using **config** calendars and timings (A5). EF-B
-facts: NSE F&O pre-open 09:00-09:15, regular open 09:15; F&O close 15:30 or
-15:40 (NOT VERIFIED - config value must be confirmed, O-11); NSE F&O 2026
-holidays NOT VERIFIED (owner to paste); instruments dump generated daily, fetch
+facts: NSE F&O pre-open 09:00-09:15, regular 09:15-15:40 (verified 2026-11-29,
+O-11 closed); NSE F&O 2026 holidays verified (16 weekday holidays incl. 15-Jan); instruments dump generated daily, fetch
 around 08:30 recommended (EF-A); access tokens expire 06:00 (EF-A).
 
 | Behaviour | CLOSED (night, before 08:30 config) | PRE_LOAD (after instruments time, before pre-open) | PRE_OPEN (09:00-09:15) | OPEN | POST_CLOSE (close -> +grace, default 30 min `[TA]`) | HOLIDAY / WEEKEND |
@@ -770,7 +769,7 @@ zod validates at build and at load (A5).
 | O-8 | What happens after the basket redirect to chromiumapp.org in a normal tab | UI-11 |
 | O-9 | Current Kite developer console form fields (screenshots) for the wizard | Step 4.5 |
 | O-10 | Can the user regenerate api_secret in the console? | Step 4.5 |
-| O-11 | NSE F&O close time (15:30 vs 15:40) and F&O holiday list 2026/2027 | MKT-07 |
+| O-11 | RESOLVED 2026-11-29 for 2026: close 15:40, 16 holidays (EXTERNAL_FACTS B). 2027 list still needed when NSE publishes it (~Dec 2026) | MKT-07 |
 | O-12 | WebSocket layout from the official API doc vs library (byte order, index sizes) - confirm with a real captured frame | Step 5.3 |
 
 ## 12. Traceability

@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import java.time.Duration;
 import java.util.List;
@@ -21,6 +22,9 @@ public record AuthProperties(
     @NotNull @Valid Password password,
     @NotNull @Valid EmailToken emailToken,
     @NotNull @Valid RateLimits rateLimits,
+    @NotNull @Valid AccessToken accessToken,
+    @NotNull @Valid RefreshToken refreshToken,
+    @NotNull @Valid Lockout lockout,
     /* Proxies whose X-Forwarded-For is trusted for the client IP; empty = socket address. */
     @NotNull List<String> trustedProxies) {
 
@@ -37,12 +41,40 @@ public record AuthProperties(
 
   public record EmailToken(@NotNull Duration verifyTtl) {}
 
+  /**
+   * Access JWT (AUTH_DESIGN 5.1, ADR-007). {@code keys} = JWK set JSON (EC P-256, with private
+   * parts) from JWT_KEYS; {@code activeKid} signs, the others only verify (rotation, RUNBOOK).
+   * {@code ephemeralKeyAllowed} lets local/test start with a generated throw-away key - never prod.
+   */
+  public record AccessToken(
+      @NotNull Duration ttl,
+      @NotBlank String audience,
+      @NotNull Duration clockSkew,
+      String keys,
+      String activeKid,
+      boolean ephemeralKeyAllowed,
+      /* How long a user's token_version is cached for the 'ver' check (0 = always read). */
+      @NotNull Duration versionCacheTtl) {}
+
+  /** Opaque refresh tokens (AUTH_DESIGN 5.3). */
+  public record RefreshToken(
+      @NotNull Duration idleTimeout, @NotNull Duration absoluteLifetime, @Min(1) int familyLimit) {}
+
+  /** Progressive lockout per normalised email (AUTH_DESIGN 4). */
+  public record Lockout(
+      @Min(1) int freeAttempts,
+      @NotEmpty List<@NotNull Duration> steps,
+      @NotNull Duration window) {}
+
   /** "count per period" limits, e.g. register per IP 5 / PT1H. */
   public record RateLimits(
       @NotNull @Valid Limit registerPerIp,
       @NotNull @Valid Limit perEmail,
       @NotNull @Valid Limit resendPerIp,
-      @NotNull @Valid Limit verifyPerIp) {}
+      @NotNull @Valid Limit verifyPerIp,
+      @NotNull @Valid Limit loginPerIp,
+      @NotNull @Valid Limit refreshPerIp,
+      @NotNull @Valid Limit refreshPerFamily) {}
 
   public record Limit(@Min(1) int capacity, @NotNull Duration period) {}
 }

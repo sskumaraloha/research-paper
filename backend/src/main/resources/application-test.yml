@@ -16,8 +16,14 @@ app:
     terms-version: test-terms-v1
     privacy-version: test-privacy-v1
   auth:
+    access-token:
+      ephemeral-key-allowed: true
+      version-cache-ttl: PT0S # logout-all must kill access tokens immediately in tests
     rate-limits: # high in tests; RateLimitIT sets low limits explicitly
       register-per-ip: { capacity: 1000, period: PT1H }
       per-email: { capacity: 1000, period: PT1H }
       resend-per-ip: { capacity: 1000, period: PT1H }
       verify-per-ip: { capacity: 1000, period: PT1H }
+      login-per-ip: { capacity: 1000, period: PT1M }
+      refresh-per-ip: { capacity: 1000, period: PT1M }
+      refresh-per-family: { capacity: 1000, period: PT1M }

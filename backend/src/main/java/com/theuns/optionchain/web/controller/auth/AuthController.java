@@ -1,20 +1,43 @@
 package com.theuns.optionchain.web.controller.auth;
 
 import com.theuns.optionchain.common.web.ClientIpResolver;
+import com.theuns.optionchain.security.ratelimit.RateLimitExceededException;
+import com.theuns.optionchain.service.auth.AuthResults;
+import com.theuns.optionchain.service.auth.AuthResults.EmailNotVerified;
+import com.theuns.optionchain.service.auth.AuthResults.InvalidCredentials;
+import com.theuns.optionchain.service.auth.AuthResults.Locked;
+import com.theuns.optionchain.service.auth.AuthResults.LoginResult;
+import com.theuns.optionchain.service.auth.AuthResults.LoginSuccess;
+import com.theuns.optionchain.service.auth.AuthResults.RefreshInvalid;
+import com.theuns.optionchain.service.auth.AuthResults.RefreshResult;
+import com.theuns.optionchain.service.auth.AuthResults.RefreshReused;
+import com.theuns.optionchain.service.auth.AuthResults.Refreshed;
 import com.theuns.optionchain.service.auth.EmailVerificationService;
+import com.theuns.optionchain.service.auth.LoginService;
 import com.theuns.optionchain.service.auth.RegisterCommand;
 import com.theuns.optionchain.service.auth.RegistrationService;
+import com.theuns.optionchain.service.auth.SessionService;
+import com.theuns.optionchain.web.controller.auth.AuthDtos.LoginRequest;
+import com.theuns.optionchain.web.controller.auth.AuthDtos.RefreshRequest;
 import com.theuns.optionchain.web.controller.auth.AuthDtos.RegisterRequest;
 import com.theuns.optionchain.web.controller.auth.AuthDtos.ResendVerificationRequest;
 import com.theuns.optionchain.web.controller.auth.AuthDtos.StatusResponse;
+import com.theuns.optionchain.web.controller.auth.AuthDtos.TokenResponse;
+import com.theuns.optionchain.web.controller.auth.AuthDtos.UserSummary;
 import com.theuns.optionchain.web.controller.auth.AuthDtos.VerifyEmailRequest;
+import com.theuns.optionchain.web.problem.ApiException;
+import com.theuns.optionchain.web.problem.ProblemType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,26 +45,97 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Public auth endpoints of Step 3.2 (AUTH_DESIGN 2-3). */
 @RestController
-@RequestMapping(
-    path = "/api/v1/auth",
-    consumes = MediaType.APPLICATION_JSON_VALUE,
-    produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(path = "/api/v1/auth", produces = MediaType.APPLICATION_JSON_VALUE)
 public class AuthController {
 
   private final RegistrationService registration;
   private final EmailVerificationService verification;
+  private final LoginService login;
+  private final SessionService sessions;
   private final ClientIpResolver clientIp;
 
   public AuthController(
       RegistrationService registration,
       EmailVerificationService verification,
+      LoginService login,
+      SessionService sessions,
       ClientIpResolver clientIp) {
     this.registration = registration;
     this.verification = verification;
+    this.login = login;
+    this.sessions = sessions;
     this.clientIp = clientIp;
   }
 
-  @PostMapping("/register")
+  /** AUTH_DESIGN 4: one identical 401 for unknown email and wrong password. */
+  @PostMapping(path = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
+  public TokenResponse login(@Valid @RequestBody LoginRequest body, HttpServletRequest request) {
+    LoginResult result =
+        login.login(
+            new LoginService.LoginCommand(
+                body.email(),
+                body.password(),
+                body.deviceLabel(),
+                clientIp.resolve(request),
+                request.getHeader(HttpHeaders.USER_AGENT)));
+    return switch (result) {
+      case LoginSuccess s -> toResponse(s.tokens());
+      case InvalidCredentials i ->
+          throw new ApiException(
+              ProblemType.INVALID_CREDENTIALS, "Email or password is incorrect.");
+      case EmailNotVerified e ->
+          throw new ApiException(
+              ProblemType.EMAIL_NOT_VERIFIED,
+              "Confirm your email address first. You can request a new link.");
+      case Locked l -> throw new RateLimitExceededException(l.retryAfter());
+    };
+  }
+
+  /** AUTH_DESIGN 14.1: rotation on every call; a rotated token presented again kills the family. */
+  @PostMapping(path = "/refresh", consumes = MediaType.APPLICATION_JSON_VALUE)
+  public TokenResponse refresh(
+      @Valid @RequestBody RefreshRequest body, HttpServletRequest request) {
+    RefreshResult result = sessions.refresh(body.refreshToken(), clientIp.resolve(request));
+    return switch (result) {
+      case Refreshed r -> toResponse(r.tokens());
+      case RefreshInvalid i ->
+          throw new ApiException(
+              ProblemType.REFRESH_TOKEN_INVALID, "Session expired or signed out. Sign in again.");
+      case RefreshReused u ->
+          throw new ApiException(
+              ProblemType.REFRESH_TOKEN_REUSED,
+              "This session was signed out for your safety. Sign in again.");
+    };
+  }
+
+  /** Revokes one session (the presented family). Unknown tokens still answer 204. */
+  @PostMapping(path = "/logout", consumes = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("isAuthenticated()")
+  public ResponseEntity<Void> logout(
+      @Valid @RequestBody RefreshRequest body, @AuthenticationPrincipal Jwt jwt) {
+    sessions.logout(UUID.fromString(jwt.getSubject()), body.refreshToken());
+    return ResponseEntity.noContent().build();
+  }
+
+  /** Revokes every session and invalidates every access token (token_version++). */
+  @PostMapping("/logout-all")
+  @PreAuthorize("isAuthenticated()")
+  public ResponseEntity<Void> logoutAll(@AuthenticationPrincipal Jwt jwt) {
+    sessions.logoutAll(UUID.fromString(jwt.getSubject()));
+    return ResponseEntity.noContent().build();
+  }
+
+  static TokenResponse toResponse(AuthResults.Tokens t) {
+    return new TokenResponse(
+        t.accessToken(),
+        t.accessTokenExpiresAt(),
+        t.refreshToken(),
+        t.refreshTokenExpiresAt(),
+        "Bearer",
+        new UserSummary(t.userPublicId(), t.displayName(), t.emailVerified(), t.mfaEnabled()));
+  }
+
+  @PostMapping(path = "/register", consumes = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<StatusResponse> register(
       @Valid @RequestBody RegisterRequest body, HttpServletRequest request) {
     try {
@@ -60,7 +154,7 @@ public class AuthController {
     return accepted();
   }
 
-  @PostMapping("/verify-email")
+  @PostMapping(path = "/verify-email", consumes = MediaType.APPLICATION_JSON_VALUE)
   public StatusResponse verifyEmail(
       @Valid @RequestBody VerifyEmailRequest body, HttpServletRequest request) {
     verification.verify(
@@ -68,7 +162,7 @@ public class AuthController {
     return StatusResponse.VERIFIED;
   }
 
-  @PostMapping("/resend-verification")
+  @PostMapping(path = "/resend-verification", consumes = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<StatusResponse> resendVerification(
       @Valid @RequestBody ResendVerificationRequest body, HttpServletRequest request) {
     verification.resend(body.email(), clientIp.resolve(request));

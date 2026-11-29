@@ -68,6 +68,9 @@ class AuthControllerTest {
   @Autowired MockMvc mvc;
   @MockitoBean RegistrationService registration;
   @MockitoBean EmailVerificationService verification;
+  @MockitoBean com.theuns.optionchain.service.auth.LoginService login;
+  @MockitoBean com.theuns.optionchain.service.auth.SessionService sessions;
+  @MockitoBean org.springframework.security.oauth2.jwt.JwtDecoder jwtDecoder;
 
   @Test
   void registerIsPublicAndAnswers202CheckEmail() throws Exception {
@@ -185,6 +188,64 @@ class AuthControllerTest {
         .andExpect(status().isAccepted())
         .andExpect(content().json("{\"status\":\"CHECK_EMAIL\"}", true));
     verify(verification).resend(eq("anyone@example.test"), anyString());
+  }
+
+  static final String LOGIN = "{\"email\":\"a@example.test\",\"password\":\"pw\"}";
+
+  @Test
+  void loginOutcomesMapToTheDesignedStatuses() throws Exception {
+    java.time.Instant t = java.time.Instant.parse("2026-11-29T10:15:00Z");
+    java.util.UUID id = java.util.UUID.randomUUID();
+    org.mockito.Mockito.when(login.login(any()))
+        .thenReturn(
+            new com.theuns.optionchain.service.auth.AuthResults.LoginSuccess(
+                new com.theuns.optionchain.service.auth.AuthResults.Tokens(
+                    "access.jwt", t, "rt_x", t, id, "Asha", true, false)))
+        .thenReturn(new com.theuns.optionchain.service.auth.AuthResults.InvalidCredentials())
+        .thenReturn(new com.theuns.optionchain.service.auth.AuthResults.EmailNotVerified())
+        .thenReturn(
+            new com.theuns.optionchain.service.auth.AuthResults.Locked(Duration.ofSeconds(60)));
+    mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(LOGIN))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.accessToken").value("access.jwt"))
+        .andExpect(jsonPath("$.tokenType").value("Bearer"))
+        .andExpect(jsonPath("$.user.id").value(id.toString()))
+        .andExpect(jsonPath("$.user.emailVerified").value(true));
+    mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(LOGIN))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.type").value(TYPE + "invalid-credentials"));
+    mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(LOGIN))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.type").value(TYPE + "email-not-verified"));
+    mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(LOGIN))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().string("Retry-After", "60"));
+  }
+
+  @Test
+  void refreshOutcomesMapToTheDesignedStatuses() throws Exception {
+    String body = "{\"refreshToken\":\"rt_" + "a".repeat(43) + "\"}";
+    org.mockito.Mockito.when(sessions.refresh(anyString(), anyString()))
+        .thenReturn(new com.theuns.optionchain.service.auth.AuthResults.RefreshInvalid())
+        .thenReturn(new com.theuns.optionchain.service.auth.AuthResults.RefreshReused());
+    mvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.type").value(TYPE + "refresh-token-invalid"));
+    mvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.type").value(TYPE + "refresh-token-reused"));
+  }
+
+  @Test
+  void logoutAndMeNeedAJwt() throws Exception {
+    mvc.perform(post("/api/v1/auth/logout-all"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.type").value(TYPE + "unauthorized"));
+    mvc.perform(
+            post("/api/v1/auth/logout")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\":\"x\"}"))
+        .andExpect(status().isUnauthorized());
   }
 
   @Test

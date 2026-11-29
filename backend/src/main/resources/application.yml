@@ -93,4 +93,17 @@ app:
       per-email: { capacity: 3, period: PT1H } # register + resend-verification (+ forgot-password later)
       resend-per-ip: { capacity: 10, period: PT1H }
       verify-per-ip: { capacity: 20, period: PT1H }
+      login-per-ip: { capacity: 20, period: PT1M }
+      refresh-per-ip: { capacity: 60, period: PT1M }
+      refresh-per-family: { capacity: 10, period: PT1M }
+    access-token:
+      ttl: PT15M
+      audience: optionchain-extension
+      clock-skew: PT30S
+      keys: ${JWT_KEYS:} # JWK set JSON - see docs/RUNBOOK.md (never committed)
+      active-kid: ${JWT_ACTIVE_KID:}
+      ephemeral-key-allowed: false
+      version-cache-ttl: PT30S
+    refresh-token: { idle-timeout: P7D, absolute-lifetime: P30D, family-limit: 20 }
+    lockout: { free-attempts: 5, steps: [PT1M, PT5M, PT15M, PT1H], window: PT24H }
     trusted-proxies: ${TRUSTED_PROXIES:}

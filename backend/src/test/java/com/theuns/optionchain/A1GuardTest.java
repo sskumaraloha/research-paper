@@ -56,6 +56,18 @@ class A1GuardTest {
   @org.springframework.test.context.bean.override.mockito.MockitoBean
   com.theuns.optionchain.common.web.ClientIpResolver clientIpResolver;
 
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  com.theuns.optionchain.service.auth.LoginService loginService;
+
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  com.theuns.optionchain.service.auth.SessionService sessionService;
+
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  com.theuns.optionchain.repo.UserRepository userRepository;
+
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  org.springframework.security.oauth2.jwt.JwtDecoder jwtDecoder;
+
   @Test
   void noEndpointAcceptsOrReturnsA1Data() {
     List<String> violations = new ArrayList<>();

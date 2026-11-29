@@ -101,6 +101,18 @@ public class User {
     this.updatedAt = now;
   }
 
+  /** logout-all etc.: every outstanding access token stops validating ('ver' claim). */
+  public void incrementTokenVersion(Instant now) {
+    this.tokenVersion++;
+    this.updatedAt = now;
+  }
+
+  /** Re-hash with current Argon2 parameters after a successful login (upgradeEncoding). */
+  public void upgradePasswordHash(String newHash, Instant now) {
+    this.passwordHash = newHash;
+    this.updatedAt = now;
+  }
+
   public void changePasswordHash(String newHash, Instant now) {
     this.passwordHash = newHash;
     this.tokenVersion++;

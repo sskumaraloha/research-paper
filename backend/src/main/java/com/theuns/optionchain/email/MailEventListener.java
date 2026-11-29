@@ -52,6 +52,23 @@ public class MailEventListener {
         "registration-attempt");
   }
 
+  @Async("mailExecutor")
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void on(MailEvents.AccountLockedNotice event) {
+    send(
+        templates.render("account-locked", event.to(), "Several failed sign-in attempts", Map.of()),
+        "account-locked");
+  }
+
+  @Async("mailExecutor")
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void on(MailEvents.SessionRevokedNotice event) {
+    send(
+        templates.render(
+            "session-revoked", event.to(), "We signed out a device for your safety", Map.of()),
+        "session-revoked");
+  }
+
   private void send(EmailMessage message, String kind) {
     try {
       email.send(message);

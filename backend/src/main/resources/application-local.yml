@@ -23,6 +23,9 @@ app:
     allowed-origins: ${EXTENSION_ORIGINS:chrome-extension://meifdjhfogjajeieamkoadpeigcaglpp}
   mail:
     from: ${MAIL_FROM:no-reply@localhost}
+  auth:
+    access-token:
+      ephemeral-key-allowed: true # LOCAL ONLY: generated key if JWT_KEYS is empty (tokens die on restart)
   legal:
     terms-version: ${TERMS_VERSION:local-terms-v1}
     privacy-version: ${PRIVACY_VERSION:local-privacy-v1}

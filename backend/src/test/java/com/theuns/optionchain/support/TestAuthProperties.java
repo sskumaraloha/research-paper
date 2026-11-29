@@ -22,7 +22,25 @@ public final class TestAuthProperties {
             new AuthProperties.Limit(registerPerIp, Duration.ofHours(1)),
             new AuthProperties.Limit(perEmail, Duration.ofHours(1)),
             new AuthProperties.Limit(10, Duration.ofHours(1)),
-            new AuthProperties.Limit(20, Duration.ofHours(1))),
+            new AuthProperties.Limit(20, Duration.ofHours(1)),
+            new AuthProperties.Limit(1000, Duration.ofMinutes(1)),
+            new AuthProperties.Limit(1000, Duration.ofMinutes(1)),
+            new AuthProperties.Limit(1000, Duration.ofMinutes(1))),
+        accessToken(Duration.ofMinutes(15), Duration.ofSeconds(30)),
+        new AuthProperties.RefreshToken(Duration.ofDays(7), Duration.ofDays(30), 20),
+        new AuthProperties.Lockout(
+            5,
+            List.of(
+                Duration.ofMinutes(1),
+                Duration.ofMinutes(5),
+                Duration.ofMinutes(15),
+                Duration.ofHours(1)),
+            Duration.ofHours(24)),
         List.of());
+  }
+
+  public static AuthProperties.AccessToken accessToken(Duration ttl, Duration skew) {
+    return new AuthProperties.AccessToken(
+        ttl, "optionchain-extension", skew, null, null, true, Duration.ZERO);
   }
 }

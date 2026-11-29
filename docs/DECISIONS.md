@@ -1084,3 +1084,48 @@ the agent's own checks. Every finding was re-verified before action.
    `PRIVACY_VERSION`); `app.auth.*` defaults in application.yml; `TRUSTED_PROXIES` optional.
 9. **UUIDv7** in-house (`common/id/UuidV7`, RFC 9562 layout) for public ids (ADR-016 follow-up).
 
+
+## ADR-035: Step 3.3 login, JWT, refresh rotation, logout
+
+Status: Accepted (agent, within owner Step 3.3). Date: 2026-11-29.
+
+Context: owner Step 3.3 (login with uniform errors, lockout, short-TTL JWT with `kid`, rotating
+opaque refresh tokens with reuse detection, logout, logout-all, `GET /me`). AUTH_DESIGN 5, 12, 14.
+
+Decisions:
+1. **Results, not exceptions, from the services** (`AuthResults` sealed types). The controller maps
+   them to problem+json. Reason: the security event, the family revocation on reuse and the lockout
+   bookkeeping must **commit** even when the answer is 401/403/429; throwing would roll them back.
+2. **Login uniformity:** unknown email and wrong password both run exactly one Argon2 check (a
+   dummy hash made at startup for unknown emails) and return the same `401 invalid-credentials`.
+   `403 email-not-verified` is returned only after the correct password (no enumeration without
+   the password). `LOGIN_FAILED` events only for existing accounts (events need a user row).
+3. **Limits:** per IP (`login-per-ip`, Bucket4j, 429 + Retry-After) and per account = progressive
+   lockout keyed by the normalised email (also for unknown emails, so lockout does not reveal
+   existence): 5 free failures, then waits 1, 5, 15, 60 min (last repeats), window 24 h, reset on
+   success. `ACCOUNT_LOCKED_TEMPORARILY` event + notice mail once per lock start. While locked even
+   the right password gets 429. State is **in memory** (bounded Caffeine) - single instance today
+   (ADR-018); move to a shared store when scaling out.
+4. **Access token:** ES256, header `kid` + `typ: at+jwt`, claims iss, aud, sub (public id), iat,
+   exp, jti (UUIDv7), ver, amr, auth_time; TTL 15 min, skew 30 s. Keys: JWK set from `JWT_KEYS` +
+   `JWT_ACTIVE_KID`; verify-only keys allowed; rotation in docs/RUNBOOK.md 2 with
+   `scripts/generate-jwt-key.sh`. A throw-away key is generated only when
+   `ephemeral-key-allowed` is true (`local`, `test` profiles); production fails fast without keys.
+   Decoder: Nimbus with an ES256-only key selector by kid, `typ` must be `at+jwt` (no alg none / HS256
+   / key confusion), validators exp-present, timestamps, iss, aud, and `ver` == current
+   `token_version` (Caffeine cache 30 s; 0 in tests). Unknown subject = invalid.
+5. **Refresh token:** `rt_` + 32 random bytes base64url; only SHA-256 stored; rotation in one
+   transaction with `SELECT ... FOR UPDATE`; new expiry = min(now + 7 d idle, family start + 30 d).
+   **Reuse = a token that was already rotated** -> whole family revoked (`REUSE`),
+   `REFRESH_TOKEN_REUSE` event, "signed out a device" mail. A token revoked by logout or expired is
+   plain `401 refresh-token-invalid` (no alarm for stale clients). Max 20 active families per user
+   (oldest revoked, `FAMILY_LIMIT`). Refresh also rate-limited per IP and per family.
+6. **Logout** revokes the presented family only if it belongs to the caller (else silent 204);
+   **logout-all** revokes every family and increments `token_version`, so all access tokens fail
+   within the `ver` cache TTL.
+7. **401 for a bad/expired access token** uses our `unauthorized` problem+json (entry point) with
+   no `WWW-Authenticate` error details - clients refresh on any 401 from a protected route.
+8. **Not in this step:** MFA branch of login (`mfa_required`, U-6), Google login, session list /
+   revoke-one-session endpoints, password reset (later Phase 3 steps). `linkedProviders` in
+   `GET /me` is always `[]` until Google sign-in exists.
+9. Dependency: `spring-boot-starter-oauth2-resource-server` (Boot BOM; Nimbus JOSE+JWT 9.37.4).

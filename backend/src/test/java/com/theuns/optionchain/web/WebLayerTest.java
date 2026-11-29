@@ -51,6 +51,10 @@ class WebLayerTest {
 
   @Autowired MockMvc mvc;
 
+  /** JWT validation is tested in JwtServiceTest and the ITs; this slice only needs the bean. */
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  org.springframework.security.oauth2.jwt.JwtDecoder jwtDecoder;
+
   // --- deny by default -------------------------------------------------------------------
 
   @Test
@@ -85,8 +89,9 @@ class WebLayerTest {
 
   @Test
   void authPathsThatAreNotExplicitlyPublicNeedAuthentication() throws Exception {
-    // Step 3.2: only register / verify-email / resend-verification are public (no wildcard).
-    mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content("{}"))
+    // Only the listed public auth POSTs are open (no /api/v1/auth/** wildcard).
+    mvc.perform(
+            post("/api/v1/auth/mfa/verify").contentType(MediaType.APPLICATION_JSON).content("{}"))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.type").value(TYPE_BASE + "unauthorized"));
     mvc.perform(

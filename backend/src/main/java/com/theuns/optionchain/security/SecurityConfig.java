@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -28,10 +29,12 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  *   <li>Security headers on; CORS only for the configured extension origins.
  * </ul>
  *
- * JWT validation (resource server) is added with login (ADR-015).
+ * Access JWTs are validated by the resource-server filter (ADR-015, Step 3.3); controllers also use
+ * method security (@PreAuthorize).
  */
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
   /** Strict CSP for a JSON API: nothing may load, nothing may frame it. */
@@ -42,9 +45,13 @@ public class SecurityConfig {
       "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self';"
           + " img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-  /** Public auth endpoints (Step 3.2). Everything else needs authentication (none exists yet). */
+  /** Public auth endpoints. Everything else needs a valid access JWT (Step 3.3). */
   static final String[] PUBLIC_AUTH_POSTS = {
-    "/api/v1/auth/register", "/api/v1/auth/verify-email", "/api/v1/auth/resend-verification"
+    "/api/v1/auth/register",
+    "/api/v1/auth/verify-email",
+    "/api/v1/auth/resend-verification",
+    "/api/v1/auth/login",
+    "/api/v1/auth/refresh"
   };
 
   /**
@@ -98,11 +105,15 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers("/error")
                     .permitAll()
-                    // Step 3.2 (ADR-034): was denyAll. No authentication mechanism exists yet (JWT
-                    // comes with login), so this still refuses everyone - and later protects all
-                    // non-public routes by default.
+                    // Every other route needs a valid access JWT (resource server below).
                     .anyRequest()
                     .authenticated())
+        // Bearer access tokens validated by JwtDecoderConfig (ES256 only, iss/aud/exp/ver).
+        .oauth2ResourceServer(
+            rs ->
+                rs.jwt(Customizer.withDefaults())
+                    .authenticationEntryPoint(handlers.entryPoint())
+                    .accessDeniedHandler(handlers.accessDeniedHandler()))
         .exceptionHandling(
             e ->
                 e.authenticationEntryPoint(handlers.entryPoint())

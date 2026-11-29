@@ -35,6 +35,52 @@ public final class AuthDtos {
 
   public record ResendVerificationRequest(@NotBlank @Size(max = 254) @Email String email) {}
 
+  /** AUTH_DESIGN 4. deviceLabel: coarse browser/OS text from the extension, max 80. */
+  public record LoginRequest(
+      @NotBlank @Size(max = 254) String email,
+      @NotNull @Size(max = 1024) String password,
+      @Size(max = 80) @Pattern(regexp = "^[^\\p{Cntrl}]*$") String deviceLabel) {
+    @Override
+    public String toString() {
+      return "LoginRequest[email=" + email + ", password=<redacted>]";
+    }
+  }
+
+  /** Body of /auth/refresh and /auth/logout (the refresh token is never in a URL). */
+  public record RefreshRequest(@NotBlank @Size(max = 64) String refreshToken) {
+    @Override
+    public String toString() {
+      return "RefreshRequest[refreshToken=<redacted>]";
+    }
+  }
+
+  /** AUTH_DESIGN 5 token response. */
+  public record TokenResponse(
+      String accessToken,
+      java.time.Instant accessTokenExpiresAt,
+      String refreshToken,
+      java.time.Instant refreshTokenExpiresAt,
+      String tokenType,
+      UserSummary user) {
+    @Override
+    public String toString() {
+      return "TokenResponse[user=" + user + ", tokens=<redacted>]";
+    }
+  }
+
+  public record UserSummary(
+      java.util.UUID id, String displayName, boolean emailVerified, boolean mfaEnabled) {}
+
+  /** GET /me (API_CONTRACTS): never internal ids, never the password hash. */
+  public record MeResponse(
+      java.util.UUID id,
+      String email,
+      String displayName,
+      boolean emailVerified,
+      boolean mfaEnabled,
+      java.time.Instant createdAt,
+      java.util.List<String> linkedProviders) {}
+
   /** Same body for every register/resend outcome (no enumeration). */
   public record StatusResponse(String status) {
     public static final StatusResponse CHECK_EMAIL = new StatusResponse("CHECK_EMAIL");

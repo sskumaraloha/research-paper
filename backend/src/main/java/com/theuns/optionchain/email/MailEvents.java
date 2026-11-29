@@ -19,4 +19,12 @@ public final class MailEvents {
 
   /** "Someone tried to register with your email" (address is already verified). */
   public record RegistrationAttemptNotice(String to) {}
+
+  /** "Several failed sign-in attempts" - sent when an account enters its first lockout wait. */
+  public record AccountLockedNotice(String to) {}
+
+  /**
+   * "We signed out a device because of unusual activity" - refresh-token reuse (AUTH_DESIGN 5.3).
+   */
+  public record SessionRevokedNotice(String to) {}
 }

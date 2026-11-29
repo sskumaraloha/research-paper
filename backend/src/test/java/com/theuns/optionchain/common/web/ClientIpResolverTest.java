@@ -12,7 +12,15 @@ class ClientIpResolverTest {
 
   static AuthProperties withProxies(List<String> proxies) {
     AuthProperties d = TestAuthProperties.defaults();
-    return new AuthProperties(d.argon2(), d.password(), d.emailToken(), d.rateLimits(), proxies);
+    return new AuthProperties(
+        d.argon2(),
+        d.password(),
+        d.emailToken(),
+        d.rateLimits(),
+        d.accessToken(),
+        d.refreshToken(),
+        d.lockout(),
+        proxies);
   }
 
   static MockHttpServletRequest request(String remote, String xff) {

@@ -57,6 +57,12 @@ leaves maintenance in 2027 - moving to the current LTS line is a later decision.
 | spotless-maven-plugin | 3.11.0 | Format check in `verify` (ADR-025); 3.12.0 too new | Apache-2.0 | Checkstyle | Step 2.1 |
 | google-java-format | ~~1.37.0~~ -> **1.36.0** (2026-07-29) | Java formatter used by Spotless | Apache-2.0 | palantir-java-format; 2.0.0 (new major, 2026-10-30). **Step 2.4:** 1.37.0 fails with spotless-lib 4.11.0 (`NoSuchMethodError JavaFormatterOptions$Style.valueOf`) - never caught in 2.1 because there was no Java file; 1.36.0 verified with the same glue class. Needs `backend/.mvn/jvm.config` (`--add-exports jdk.compiler/...`) on JDK 21 | Step 2.1, changed 2.4 |
 
+### Backend - Step 3.3 (login, JWT)
+
+| Name | Version | Purpose | Licence | Alternatives considered |
+|---|---|---|---|---|
+| spring-boot-starter-oauth2-resource-server | Boot BOM 3.5.16 (spring-security-oauth2-resource-server/-jose 6.5.11, com.nimbusds:nimbus-jose-jwt 9.37.4) | Issue (Nimbus) and validate (resource-server `JwtDecoder` filter) ES256 access tokens (ADR-007, ADR-035) | Apache-2.0 | jjwt (second JWT library next to Spring's Nimbus); hand-written filter |
+
 ### Backend - Step 2.4 (application skeleton)
 
 Managed by the Spring Boot 3.5.16 BOM (no version in the pom): spring-boot-starter-web,

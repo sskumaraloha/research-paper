@@ -206,7 +206,10 @@ worker, OS = offscreen document, HO = order hand-off page.
 | `kite.rest` | OS -> SW | `{endpoint: enum(K4..K9), params: object}` | `{data}` \| Kite AppError (KITE 5.4) | per endpoint +5 s | MKT-01..04, ANA-03 |
 | `market.status` | SP, PU -> SW | `{}` | `{status: enum(MKT-07), nextChangeAt?, holidayName?}` | 2 s | MKT-07 |
 | `market.underlyings` | SP -> OS | `{}` | `[{symbol, exchange, expiries: date[]}]` | 5 s | MKT-02, UI-02 |
-| `market.instruments.load` | SW, SP -> OS | `{force?: boolean}` | `{date, rowCount, badRows}` | 120 s | MKT-01 |
+| `market.instruments.status` | SP, PU, OP -> SW | `{}` | `InstrumentsStatus {state: IDLE\|NEEDS_KITE\|RUNNING\|DONE\|FAILED, activeDate, targetDate, exchanges[{exchange, state, rows, badRows, bytes, totalBytes}], error, nextAttemptAt, updatedAt}` (Step 5.1, ADR-044) | 5 s | MKT-01 |
+| `market.instruments.load` | SP, OP -> SW | `{force?: boolean}` | `InstrumentsStatus` - starts/resumes in the background (Step 5.1: the SW orchestrates, the offscreen Web Worker parses; was SW,SP -> OS in the draft) | 10 s | MKT-01 |
+| `offscreen.instruments.run` | SW -> OS | `InstrumentsJob` (one exchange; carries the access token - **sensitive**) | `{rows, badRows, skipped: {reason: count}, bytes, offMainThread}` | 600 s | MKT-01 |
+| `market.instruments.progress` | OS -> SW | `{jobId, exchange, rows, badRows, bytes, totalBytes}` (throttled 250 ms) | `{}` | 5 s | MKT-01 |
 | `chain.open` | SP -> OS | `{underlying, expiry, windowStrikes: int 1..50, pinned?: boolean}` | `{chainId, port: 'chain:<id>', strikes: number[], atm}` | 15 s | MKT-04/05/06, UI-03 |
 | `chain.update` | SP -> OS | `{chainId, windowStrikes?, pinned?}` | `{strikes, atm}` | 5 s | MKT-06 |
 | `chain.close` | SP -> OS | `{chainId}` | `{ok}` | 2 s | MKT-05 |

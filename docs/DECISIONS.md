@@ -1508,3 +1508,52 @@ Decisions:
    secrets are chosen without shared fragments or dictionary words, otherwise the window check
    reports the overlap (found and fixed in the fixtures, not in product code). Note: the running
    extension creates no IndexedDB database yet (Phase 5), so (b) currently covers storage.local.
+
+## ADR-044: Step 5.1 instruments loader
+
+Status: Accepted (agent, within owner Step 5.1; Phase 5 approved by the owner sending it). Date: 2026-11-29.
+
+Context: owner Step 5.1 (daily download of the instruments dump per verified segments, streaming
+parse in a Web Worker, per-date IndexedDB storage, refresh on date change via chrome.alarms,
+retention, progress UI events, resumable, "connect Kite first", row validation with counted and
+logged skip reasons, main-thread-block test). DATA_DESIGN 3, KITE_INTEGRATION_DESIGN K5/9,
+ADR-005, review items K-5 and K-9.
+
+Decisions:
+1. **Split:** the service worker orchestrates (due check, Kite session, rate-limit token from the
+   shared 'other' bucket, per-exchange retries, resume, active-date switch, retention, status). The
+   offscreen document starts one Web Worker per exchange; the worker fetches, streams, parses,
+   validates and writes IndexedDB itself, then is terminated. The token travels SW -> offscreen ->
+   worker in a `sensitive` bus message (same trust boundary as storage.session, review K-10).
+   Reason for the worker: the real-Chrome e2e PROVES the offscreen document shares the side
+   panel's main thread (a 700 ms busy loop there stalls the panel by 702 ms), so parsing on the
+   offscreen page would freeze the UI; with the worker the panel's largest gap was ~20 ms during a
+   60,000-row load.
+2. **Exchanges = config** `instruments.exchanges` NSE, BSE, NFO, BFO (EF-A `/instruments/:exchange`,
+   product scope). All rows are stored; narrowing to in-scope underlyings is Step 5.2.
+3. **Due rule** (exchange time zone, config `session.timeZone`): no active list, an active list
+   from an older trading date, or one loaded before today's `fetchAfterLocal` (08:30, EF-A). Daily
+   alarm at the next 08:30; checks also at worker start and when Kite connects.
+4. **Atomic switch + resume:** per-exchange results go to `meta instruments.load.<date>`; only when
+   all exchanges are done does `instruments.activeDate` switch (old list readable until then). A
+   failed run schedules a retry alarm (15 min [TA]) and the retry fetches only the exchanges not
+   yet done; an exchange always restarts cleanly (its rows for the date are deleted first). A
+   worker restart mid-run is detected (RUNNING with no job in this instance) and turned into a
+   resumable FAILED.
+5. **Retries:** network, timeout, 429, 502/503/504 retried in the run with full-jitter backoff
+   (config `rest.retry`); 403 Token -> NEEDS_KITE + reported to the state machine only if the
+   session is still the one that made the request (review K-5); other Kite faults -> FAILED and
+   reported (connection ERROR).
+6. **Streaming + caps (review K-9):** `CsvStreamParser` (chunk boundaries anywhere, unterminated
+   quote = error), raw gzip by magic bytes or transparent Content-Encoding, `maxDownloadBytes` 100
+   MB and `maxCsvBytes` 300 MB per exchange [TA], batches of 2,000 rows per transaction.
+7. **Validation:** strict numbers (review K-6), the stored shape (`InstrumentRecord`), exchange must
+   match the file, unique tradingsymbol and instrument_token per date (the IndexedDB keys);
+   skipped rows counted per reason (field or rule name) and logged as counts - never row content.
+   `last_price` is not stored (DATA_DESIGN 3.2).
+8. **Progress:** offscreen -> SW `market.instruments.progress` (throttled 250 ms) -> storage.session
+   `instruments.status` -> pages re-read on the change event (same pattern as kite.status).
+9. **Testing the real thing without real Kite:** a TEST build may point the Kite origin at a local
+   mock (`OCL_KITE_API_BASE_URL`, http://127.0.0.1 only, adds the mock origin to host permissions
+   and CSP of that build only; production stays https://api.kite.trade, scan forbids localhost).
+   New CI job `e2e` runs the production-build suite and this mock-build spec.

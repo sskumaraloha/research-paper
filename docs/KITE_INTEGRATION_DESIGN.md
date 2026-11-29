@@ -429,6 +429,9 @@ On entering `EXPIRED` (one handler, idempotent):
 
 ### 5.1 Every Kite call the product makes
 
+>**Step 5.1 (ADR-044):** K5 runs in the instruments loader: SW orchestration, download + streaming parse +
+>IndexedDB in a Web Worker of the offscreen document (byte caps = review K-9).
+>
 >**Built in Step 4.4 (ADR-042):** `extension/src/core/kite/rest/` (HTTP core, token buckets, error map,
 >CSV parser, typed client K4-K9). Config: `KITE_CONFIG.rest` in `extension/src/config/kiteConfig.ts`.
 

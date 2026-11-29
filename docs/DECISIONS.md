@@ -732,3 +732,69 @@ Option 2; CLAUDE.md A4 rewritten accordingly (2026-11-29). Option 1's
   wrong, and the user alone decides and places any trade in Kite.
 - Any wider (non-personal) release would need this ADR and D7 re-opened.
 
+## ADR-024: pnpm workspaces for the frontend monorepo
+
+- **Date:** 2026-11-29
+- **Status:** Accepted (owner's Step 2.1 asked for pnpm workspaces with justification)
+
+### Context
+The frontend branch holds `extension/`, `packages/analytics/`, `packages/shared/`.
+IMPLEMENTATION_PLAN had assumed npm workspaces.
+
+### Options
+1. **pnpm workspaces** - content-addressed store; strict `node_modules` (a
+   package can only import what it declares, which catches missing
+   dependencies early); lifecycle scripts of dependencies are blocked unless
+   allowed (supply-chain safety); fast; one lockfile.
+2. npm workspaces - no extra tool; flat `node_modules` lets packages use
+   undeclared dependencies by accident; install scripts run by default.
+3. Yarn 4 (Berry) - Plug'n'Play changes module resolution; more tooling friction with Vite/CRXJS.
+
+### Decision
+Option 1, pnpm 12.21.0 pinned in `packageManager` and `engines`, used via
+Corepack; `save-exact` and `engine-strict` in `.npmrc`; lockfile committed and
+installed with `--frozen-lockfile` in CI. TypeScript pinned to 6.0.3 because
+typescript-eslint 8.72.2 does not support TypeScript 7.
+
+### Consequences
+- Developers run `corepack enable` once (README); otherwise a global pnpm of
+  another version is rejected by `engine-strict` (seen and fixed in Step 2.1).
+- IMPLEMENTATION_PLAN references to npm workspaces / package-lock are superseded.
+
+## ADR-025: Spotless (google-java-format) instead of Checkstyle
+
+- **Date:** 2026-11-29
+- **Status:** Accepted (owner's Step 2.1: "Checkstyle or Spotless - pick in ADR")
+
+### Options
+1. **Spotless + google-java-format** - formats automatically (`spotless:apply`)
+   and fails `verify` on drift; no style debates in review; also sorts the POM.
+2. Checkstyle - reports violations but does not fix them; rule set to maintain.
+3. Both - more overhead than value at this size.
+
+### Decision
+Option 1: spotless-maven-plugin 3.11.0, google-java-format 1.37.0 (GOOGLE
+style), unused-import removal, import order, sortPom; `check` bound to `verify`.
+
+### Consequences
+- Run `./mvnw spotless:apply` before committing Java.
+- Checkstyle can be added later for non-format rules (e.g. banned APIs) if needed.
+
+## ADR-026: gitleaks pre-commit hook
+
+- **Date:** 2026-11-29
+- **Status:** Accepted (owner's Step 2.1: "gitleaks (or equivalent) pre-commit hook")
+
+### Decision
+gitleaks 8.30.1, installed by `scripts/install-gitleaks.sh` with a pinned
+SHA-256; versioned hook `scripts/hooks/pre-commit` enabled via
+`scripts/install-hooks.sh` (`core.hooksPath`); the hook **blocks** the commit if
+gitleaks is missing or finds a leak. No Python/Node hook framework is needed,
+so the hook works the same on both branches.
+
+### Consequences
+- CI will also run gitleaks on every push (CI step).
+- Finding (Step 2.1): two `generic-api-key` hits exist in another project's
+  branch of this repository (`claude/ecommerce-modular-monolith-adli2f`,
+  commits 5532221 and da6b930); `frontend` and `backend` histories are clean.
+

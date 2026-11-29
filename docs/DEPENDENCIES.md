@@ -32,6 +32,16 @@ two weeks old and compatible with the rest of the set (supply-chain caution).
 | @types/react / @types/react-dom | 18.3.31 / 18.3.7 | React 18 types | MIT | - |
 | @playwright/test | 1.63.0 | E2E tests loading the real extension; same version as the pre-installed Chromium build 1243 | Apache-2.0 | Puppeteer |
 
+## Frontend branch - Step 2.3 (core libraries and unit tests)
+
+Cut-off for "at least two weeks old": released on or before 2026-11-15.
+
+| Name | Version | Where | Purpose | Licence | Alternatives considered |
+|---|---|---|---|---|---|
+| idb | 8.0.4 (2026-10-06) | `extension` dependency | Promise wrapper over IndexedDB, typed schemas, `upgrade` migrations (ADR-014) | ISC | Dexie 4.4.7, raw IndexedDB |
+| vitest | 5.1.0 (2026-11-02) | root devDependency | Unit test runner (TEST_STRATEGY "FU"); reuses the pinned Vite 8.3.8; Node >= 22.12 | MIT | 5.1.1 / 5.1.2 too new (2026-11-18 / 11-25); Jest 30 (needs a separate TS transform) |
+| fake-indexeddb | 6.2.8 (2026-11-08) | `extension` devDependency | In-memory IndexedDB for Node unit tests (DATA_DESIGN 3.3 named it); never bundled | Apache-2.0 | Running IndexedDB tests in a real browser (Vitest browser mode, extra setup) |
+
 Runtime: Node.js 22.23.5 (`.nvmrc`; engines `>=22.13.0 <23`). U-3: Node 22
 leaves maintenance in 2027 - moving to the current LTS line is a later decision.
 
@@ -45,7 +55,23 @@ leaves maintenance in 2027 - moving to the current LTS line is a later decision.
 | maven-enforcer-plugin | 3.5.0 (Boot-managed) | Java 21, Maven >= 3.9, no H2/HSQLDB/Derby, pinned plugin versions | Apache-2.0 | - | Step 2.1 |
 | maven-site-plugin | 3.22.0 | Pinned only to satisfy requirePluginVersions (not used) | Apache-2.0 | - | Step 2.1 |
 | spotless-maven-plugin | 3.11.0 | Format check in `verify` (ADR-025); 3.12.0 too new | Apache-2.0 | Checkstyle | Step 2.1 |
-| google-java-format | 1.37.0 | Java formatter used by Spotless | Apache-2.0 | palantir-java-format; 2.0.0 (new major, 2026-10-30) | Step 2.1 |
+| google-java-format | ~~1.37.0~~ -> **1.36.0** (2026-07-29) | Java formatter used by Spotless | Apache-2.0 | palantir-java-format; 2.0.0 (new major, 2026-10-30). **Step 2.4:** 1.37.0 fails with spotless-lib 4.11.0 (`NoSuchMethodError JavaFormatterOptions$Style.valueOf`) - never caught in 2.1 because there was no Java file; 1.36.0 verified with the same glue class. Needs `backend/.mvn/jvm.config` (`--add-exports jdk.compiler/...`) on JDK 21 | Step 2.1, changed 2.4 |
+
+### Backend - Step 2.4 (application skeleton)
+
+Managed by the Spring Boot 3.5.16 BOM (no version in the pom): spring-boot-starter-web,
+-validation, -security, -data-jpa, -actuator, -mail, -test, spring-boot-testcontainers,
+spring-security-test, flyway-core + flyway-mysql (11.7.2), mysql-connector-j (9.7.0),
+Testcontainers junit-jupiter + mysql (1.21.4), maven-failsafe-plugin (3.5.6). All Apache-2.0
+except mysql-connector-j (GPL-2.0 with the Universal FOSS Exception) and Testcontainers (MIT).
+
+Pinned outside the BOM (cut-off "at least two weeks old": released on or before 2026-11-15):
+
+| Name | Version | Purpose | Licence | Alternatives considered |
+|---|---|---|---|---|
+| org.springdoc:springdoc-openapi-starter-webmvc-api | 2.10.0 (2026-10-24; built against Boot 3.5.16) | OpenAPI spec generated from code (B5); `-api` (no Swagger UI) to keep the surface small | Apache-2.0 | 2.10.1 too new (2026-11-20); 3.x targets Boot 4; `-ui` variant (adds Swagger UI) |
+| net.logstash.logback:logstash-logback-encoder | 8.1 (2025-04-05) | JSON log encoder + `MaskingJsonGeneratorDecorator` hooks used by our redaction maskers (B5) | Apache-2.0 | 9.0 needs Jackson 3 (`tools.jackson`), Boot 3.5 ships Jackson 2; Boot's built-in structured logging (no masking hook for nested fields) |
+| Docker image `mysql` (Testcontainers) | 8.4.11 (2026-10-19) | Integration tests on the same MySQL line as production | GPL-2.0 (server, test-only) | 8.4.13 (named in ADR-010) too new (2026-11-24); there is no 8.4.12 tag |
 
 ## Both branches - tools
 

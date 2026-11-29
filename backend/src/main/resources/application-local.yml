@@ -1,0 +1,22 @@
+# Developer machine. MySQL 8.4 and Mailpit run locally (docker-compose comes with the
+# persistence step). Values here are not secrets.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/optionchain}
+    username: ${DB_USERNAME:optionchain}
+    password: ${DB_PASSWORD:optionchain-local}
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+
+springdoc:
+  api-docs:
+    enabled: true
+
+app:
+  api-base-url: ${API_BASE_URL:http://localhost:8080}
+  cors:
+    # Dev extension id from extension/config/dev-extension-key.pub.b64 (PERMISSIONS_JUSTIFICATION 5).
+    allowed-origins: ${EXTENSION_ORIGINS:chrome-extension://meifdjhfogjajeieamkoadpeigcaglpp}
+  mail:
+    from: ${MAIL_FROM:no-reply@localhost}

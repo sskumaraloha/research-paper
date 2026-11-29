@@ -1,0 +1,11 @@
+# Automated tests. The datasource comes from Testcontainers (@ServiceConnection) in *IT tests.
+spring:
+  flyway:
+    clean-disabled: false # only the throw-away Testcontainers database may be cleaned (DATA_DESIGN 2.2)
+
+app:
+  api-base-url: http://localhost:8080
+  cors:
+    allowed-origins: chrome-extension://meifdjhfogjajeieamkoadpeigcaglpp
+  mail:
+    from: no-reply@test.invalid

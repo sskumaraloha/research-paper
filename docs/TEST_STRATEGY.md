@@ -53,6 +53,9 @@ its name or a tag, so CI reports can be traced back.
   and disallowed origins.
 
 ### 2.3 Repository + integration (BI) - Testcontainers MySQL
+- Step 2.4: integration tests are `*IT.java` under `src/test/java` (failsafe, `verify`), container
+  config `support/MySqlTestcontainersConfig` (`@ServiceConnection`, `mysql:8.4.11`). They need a
+  Docker daemon; `-DskipITs` skips them explicitly (never silently).
 - One MySQL container per test JVM (singleton pattern); Flyway runs all
   migrations; each test cleans its data (truncate in order) `[TA]`.
 - Required tests (from DATA_DESIGN 2.4): `MigrationsApplyOnEmptyDatabaseTest`,
@@ -115,7 +118,8 @@ The owner runs load tests manually; the pass criteria below are the checklist. N
 - `chrome.*` APIs replaced by a typed in-memory fake (`test/fakes/chrome.ts`)
   covering `storage.local/session`, `runtime` messaging (with sender objects),
   `identity`, `offscreen`, `sidePanel`. The fake is the **only** place
-  `chrome` is mocked.
+  `chrome` is mocked. (Step 2.3: implemented as `extension/test/fakes/chrome.fake.ts`,
+  runtime messaging + storage so far; unit tests run with `pnpm test` at the repo root.)
 - WebCrypto: Node's `crypto.webcrypto` (same API) for vault tests; PBKDF2
   iteration count lowered **only** via test config with an explicit
   `TEST_ONLY` marker, plus one test at the real 600,000 to prove the floor.

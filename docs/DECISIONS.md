@@ -828,3 +828,92 @@ so the hook works the same on both branches.
    and its worker as pages; the test attaches to them through the DevTools protocol, and
    two control tests prove error capture works for the offscreen page and the service worker.
 
+## ADR-028: Step 2.3 core library choices
+
+- **Date:** 2026-11-29
+- **Status:** Accepted (agent, within the owner's Step 2.3) - owner may revisit
+
+### Context
+Step 2.3 asked for a typed message bus, a redacting logger, an IndexedDB wrapper, a
+typed chrome.storage wrapper, the vault module and an AppError standard, with tests,
+and "no non-UI module imports React or touches the DOM".
+
+### Options and decisions
+1. **Where the code lives.** Options: (a) the IMPLEMENTATION_PLAN 4.0c paths
+   (`extension/src/shared/{bus,logger,storage}`, `background/vault`); (b) pure parts in
+   `packages/shared`, chrome-dependent parts in a new `extension/src/core/`.
+   **Chosen (b):** `packages/shared` = AppError, logger + redaction, bus contracts (no
+   chrome, no DOM; usable in workers and tests); `extension/src/core/{bus,storage,idb,vault}`
+   = transport and storage. `extension/src/shared` keeps mixing UI helpers (React hooks,
+   CSS), so a separate `core` folder gives a clear boundary that tools can enforce:
+   `core` is type-checked with `lib: WebWorker` (no DOM types), ESLint forbids React
+   imports and `window`/`document` in all non-UI folders, and a unit test scans them.
+2. **Vault check value (`vault.meta`).** Options: (a) only per-slot blobs as in
+   DATA_DESIGN 4.2 - unlock would need an existing Kite slot to test the passphrase;
+   (b) a `vault.meta` record with the KDF parameters and an AES-GCM encrypted constant.
+   **Chosen (b):** a vault can exist before any key is entered, the passphrase is proven
+   without touching a slot, and a slot that then fails its auth tag is reported as
+   `VAULT_CORRUPT` (tampering) instead of "wrong passphrase". Slots keep the documented
+   `{v, kdf, iv, ct}` shape; their `kdf` must equal `vault.meta.kdf`. One salt per vault;
+   a new salt on every passphrase change and iteration upgrade.
+3. **Session key.** As designed (DATA_DESIGN 4.1): raw key bytes in `storage.session`,
+   re-imported as a non-extractable `CryptoKey` on each use. The alternative (key only in
+   offscreen-document memory, T-VLT-05) stays open for Step 4.1.
+4. **Passphrase normalisation:** NFKC before PBKDF2 and for the length rule (same style as
+   AUTH_DESIGN 2), so the same passphrase typed on another keyboard/IME unlocks.
+5. **Test-only low iteration count.** The production config schema refuses < 600,000;
+   tests get a low count only through `extension/test/fakes/vaultConfig.fake.ts`
+   (marker `OCL_TEST_ONLY_7f3c`), and one test runs the real 600,000 (TEST_STRATEGY 3.1).
+6. **Invalid stored values are not dropped.** `chrome.storage` reads that fail their schema
+   raise `STORAGE_INVALID_VALUE` and keep the value (silently dropping a vault blob would
+   destroy the user's keys). IndexedDB reads raise `DB_INVALID_RECORD`; callers of cache
+   stores may then reload (DATA_DESIGN 3).
+7. **Wire error shape** gains optional `details` (`AppError.safeDetails`, e.g.
+   `VAULT_WAIT {until}`), redacted again on serialisation; `cause` never crosses contexts.
+8. **Over-redaction accepted:** the logger masks any key containing `token` (so
+   `instrumentToken` is masked too) - safer than an allow-list; revisit if it hurts debugging.
+
+### Consequences
+- The Step 2.2 ping still uses its own schemas and `extension/src/shared/sender.ts`; moving
+  it onto the bus (and removing the older sender helper) needs owner approval (W5).
+- `vault.meta` added to DATA_DESIGN 4.2; API_CONTRACTS 5.1 error shape updated.
+- Vault reset in Step 4.x must also clear `kite.session` / `kite.status` (KITE 2.5);
+  `wipe()` clears only the vault's own keys.
+
+## ADR-029: Step 2.4 backend skeleton choices
+
+- **Date:** 2026-11-29
+- **Status:** Accepted (agent, within the owner's Step 2.4) - owner may revisit
+
+### Decisions
+1. **Base package** `com.theuns.optionchain` (owner, U-37) instead of the step text's
+   placeholder `com.<owner>.optionsapp`; sub-packages exactly as the step lists: `config`,
+   `web` (`controller`, `advice`, `problem`), `service`, `repo`, `domain`, `security`, `email`, `common`.
+2. **JSON logs:** logstash-logback-encoder 8.1 with our own `SensitiveFieldMasker` (key names,
+   any depth, case-insensitive) and `SensitiveValueMasker` (credential shapes in every string,
+   incl. message and stack trace) in `MaskingJsonGeneratorDecorator`. Rejected: Boot's built-in
+   structured logging (no masking hook for nested fields / MDC). `local` profile logs readable
+   text through a `%redactedMsg` converter. Same rules as the extension logger.
+3. **Readiness path:** Spring's standard probe paths `/actuator/health/liveness` and
+   `/actuator/health/readiness` (the step wrote `/actuator/readiness`); readiness group =
+   `readinessState` + `db`. Details never shown; only `health` is exposed; mail health off.
+4. **Problem catalogue additions** (slugs may only be added): `forbidden` (403),
+   `method-not-allowed` (405), `not-acceptable` (406), for framework-level errors that had no slug.
+   `/error` is replaced by a problem+json controller.
+5. **Deny by default:** anonymous requests to denied routes get 401 `unauthorized` (entry point);
+   `/api/v1/auth/**` is open and answers 404 `not-found` until controllers exist. springdoc's
+   `/v3/api-docs` is enabled only in `local` and is still denied by security - exposing it is a
+   later decision.
+6. **Required settings** validated at startup (`AppProperties`, `@Validated`): `app.api-base-url`
+   (absolute http(s)), `app.cors.allowed-origins` (only `chrome-extension://<32 a-p>`),
+   `app.cors.max-age`, `app.mail.from`. JWT/TOTP keys are not required yet (added with login).
+7. **Integration tests** are `*IT.java` in `src/test/java`, run by failsafe in `verify` (no
+   separate `src/it` source root -> no extra plugin). They need Docker and **fail** without it
+   (no silent skip); `-DskipITs` skips them explicitly.
+8. **MySQL test image `mysql:8.4.11`** (W8 two-week rule) instead of 8.4.13 in ADR-010;
+   docker-compose must use the same tag.
+9. **google-java-format 1.36.0** replaces 1.37.0 (incompatible with Spotless 3.11.0), plus
+   `backend/.mvn/jvm.config` exports for JDK 21 - a latent Step 2.1 defect found now.
+10. **V1 file name** `V1__baseline.sql` (owner's step) instead of DATA_DESIGN's planned
+    `V1__baseline_conventions.sql`; content: conventions comment + `SELECT 1`.
+

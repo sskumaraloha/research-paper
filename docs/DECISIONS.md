@@ -1129,3 +1129,43 @@ Decisions:
    revoke-one-session endpoints, password reset (later Phase 3 steps). `linkedProviders` in
    `GET /me` is always `[]` until Google sign-in exists.
 9. Dependency: `spring-boot-starter-oauth2-resource-server` (Boot BOM; Nimbus JOSE+JWT 9.37.4).
+
+## ADR-036: Step 3.4 forgot/reset/change password, change email
+
+Status: Accepted (agent, within owner Step 3.4). Date: 2026-11-29.
+
+Context: owner Step 3.4; AUTH_DESIGN 7, 14.2, 14.3, 15.4, 15.5. No migration needed (V4/V5 from
+Step 3.1 already hold CHANGE_EMAIL tokens with `new_email`, and reset tokens).
+
+Decisions:
+1. **Forgot password** always answers `202 CHECK_EMAIL`; limits per IP (10/h) and per normalised
+   email (3/h, shared with register/resend). A token is created only for an existing account
+   (verified or not); both paths generate a token (same CPU work) and mail is async after commit.
+   The remaining difference (two small inserts) is not hidden further - documented, no timing IT.
+2. **Reset token:** 32 bytes, SHA-256 stored, **60 min** (owner range 30-60), single use, a newer
+   request supersedes older links, `SELECT ... FOR UPDATE` so parallel replays cannot both pass.
+   One `400 token-invalid` for unknown/expired/used/superseded/malformed. A policy failure returns
+   `400 validation-failed` and leaves the link usable (rolled back). Success: new hash,
+   `token_version++`, **all** refresh families revoked (`PASSWORD_RESET`), lockout cleared, an
+   unverified email becomes verified, `PASSWORD_RESET` event, "password changed" notice.
+3. **Access tokens gain a `sid` claim** (the refresh-token family id) so the server knows the
+   caller's session. **Change password** (`PATCH /account/password`, current password required,
+   10/h per user): every other family revoked (`PASSWORD_CHANGED`), the caller's family kept,
+   `token_version++` (the caller refreshes once with its kept refresh token - AUTH_DESIGN 7 note),
+   event + notice. Wrong current password = `401 invalid-credentials`.
+4. **Change email** (`PATCH /account/email`, current password, 5/h per user): same `202
+   CHECK_EMAIL` whether the new address is free or taken. Free: CHANGE_EMAIL token (24 h, newer
+   supersedes older) mailed to the **new** address. Taken: no token; a notice to that address's
+   owner. The **old** address is always told on request and again after the change. Same address
+   (case-insensitive) = `400 validation-failed` code `EMAIL_UNCHANGED`. The new address is not
+   stored in the security event.
+5. **Confirm** (`POST /account/email/confirm`, public - opened from the new inbox, 20/h per IP):
+   row lock, single use, purpose must be CHANGE_EMAIL; uniqueness re-checked and enforced by
+   `uq_users_email_normalized` (race loser -> `409 email-unavailable`, only to a valid token
+   holder). The new address counts as verified. Sessions are not revoked by an email change.
+6. **Landing pages** `/app/reset-password` (new password twice, policy messages, token kept on
+   policy errors) and `/app/confirm-email` (Confirm button) - same pattern and CSP as
+   `/app/verify-email` (token in the fragment, sent only on an explicit action).
+7. **Not in this step:** TOTP code on change password/email (U-6); session list. Known gap noted
+   for the deletion/export step: a refresh issues `auth_time` = refresh time, so "recent auth"
+   must not rely on `auth_time` until it carries the original login time.

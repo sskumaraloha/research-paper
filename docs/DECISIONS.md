@@ -635,3 +635,28 @@ Option 1 (specified by the owner in Step 1.2).
   detection, 7-day idle and 30-day absolute family lifetime, sessions screen and
   logout-all, re-authentication for sensitive actions, security emails.
 - Option 3 may be added later as an opt-in hardening (new ADR).
+
+## ADR-020: Load-test tool for backend auth endpoints
+
+- **Date:** 2026-11-29
+- **Status:** Proposed (Step 1.8) - owner approval needed
+
+### Context
+TEST_STRATEGY.md requires a basic load test for auth endpoints (login,
+refresh, register, `/me`) to prove latency, no 5xx and that rate limits answer
+429 under load. The owner is a Java/Spring developer; tests should be
+reviewable like code.
+
+### Options
+1. **Gatling** - Java/Scala DSL, Maven plugin, scenarios as code, HTML reports.
+2. **k6** - JavaScript scenarios, single Go binary, light; a second language for backend tests; licence (AGPL-3.0) to check under W8.
+3. **Apache JMeter** - mature, GUI; XML plans are hard to review in pull requests.
+
+### Decision
+Proposed: option 1 (Gatling). Exact version and licence confirmed under W8 at
+the first load-test step (2.5). Runs nightly/on demand, not per PR.
+
+### Consequences
+- `backend/src/gatling/` scenarios; `backend-load.yml` workflow.
+- If rejected, k6 is the fallback; TEST_STRATEGY 2.6 criteria stay the same.
+

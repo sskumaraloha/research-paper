@@ -1353,85 +1353,87 @@ is NOT VERIFIED (Step 0.2 blocked).
 
 One row per requirement. Every cell is **Missing** - no code exists yet (Step 0.1 found the repository empty). Update cells to a file path / test name as work lands.
 
+Step 1.8 (2026-11-29): the **Test** column now lists the **planned** test IDs from TEST_STRATEGY.md section 8 (`T-<REQ>-<type>`, types BU/BW/BI/BC/BA/BL backend, FU/FC/FP/FE extension, RV review, CI pipeline). Planned is not done; Status stays Missing until tests exist and pass.
+
 | Req | UI | Logic | Storage | API | Test | Status |
 |---|---|---|---|---|---|---|
-| ACC-01 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ACC-02 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ACC-03 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ACC-04 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ACC-05 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ACC-06 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ACC-07 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ACC-08 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ACC-09 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ACC-10 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ACC-11 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ACC-12 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ACC-13 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ACC-14 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ACC-15 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ACC-16 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ACC-17 | Missing | Missing | Missing | Missing | Missing | Missing |
-| KITE-01 | Missing | Missing | Missing | Missing | Missing | Missing |
-| KITE-02 | Missing | Missing | Missing | Missing | Missing | Missing |
-| KITE-03 | Missing | Missing | Missing | Missing | Missing | Missing |
-| KITE-04 | Missing | Missing | Missing | Missing | Missing | Missing |
-| KITE-05 | Missing | Missing | Missing | Missing | Missing | Missing |
-| KITE-06 | Missing | Missing | Missing | Missing | Missing | Missing |
-| KITE-07 | Missing | Missing | Missing | Missing | Missing | Missing |
-| KITE-08 | Missing | Missing | Missing | Missing | Missing | Missing |
-| MKT-01 | Missing | Missing | Missing | Missing | Missing | Missing |
-| MKT-02 | Missing | Missing | Missing | Missing | Missing | Missing |
-| MKT-03 | Missing | Missing | Missing | Missing | Missing | Missing |
-| MKT-04 | Missing | Missing | Missing | Missing | Missing | Missing |
-| MKT-05 | Missing | Missing | Missing | Missing | Missing | Missing |
-| MKT-06 | Missing | Missing | Missing | Missing | Missing | Missing |
-| MKT-07 | Missing | Missing | Missing | Missing | Missing | Missing |
-| MKT-08 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ANA-01 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ANA-02 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ANA-03 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ANA-04 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ANA-05 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ANA-06 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ANA-07 | Missing | Missing | Missing | Missing | Missing | Missing |
-| UI-01 | Missing | Missing | Missing | Missing | Missing | Missing |
-| UI-02 | Missing | Missing | Missing | Missing | Missing | Missing |
-| UI-03 | Missing | Missing | Missing | Missing | Missing | Missing |
-| UI-04 | Missing | Missing | Missing | Missing | Missing | Missing |
-| UI-05 | Missing | Missing | Missing | Missing | Missing | Missing |
-| UI-06 | Missing | Missing | Missing | Missing | Missing | Missing |
-| UI-07 | Missing | Missing | Missing | Missing | Missing | Missing |
-| UI-08 | Missing | Missing | Missing | Missing | Missing | Missing |
-| UI-09 | Missing | Missing | Missing | Missing | Missing | Missing |
-| UI-10 | Missing | Missing | Missing | Missing | Missing | Missing |
-| UI-11 | Missing | Missing | Missing | Missing | Missing | Missing |
-| AI-01 | Missing | Missing | Missing | Missing | Missing | Missing |
-| AI-02 | Missing | Missing | Missing | Missing | Missing | Missing |
-| AI-03 | Missing | Missing | Missing | Missing | Missing | Missing |
-| AI-04 | Missing | Missing | Missing | Missing | Missing | Missing |
-| AI-05 | Missing | Missing | Missing | Missing | Missing | Missing |
-| AI-06 | Missing | Missing | Missing | Missing | Missing | Missing |
-| AI-07 | Missing | Missing | Missing | Missing | Missing | Missing |
-| AI-08 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ADV-01 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ADV-02 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ADV-03 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ADV-04 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ADV-05 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ADV-06 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ADV-07 | Missing | Missing | Missing | Missing | Missing | Missing |
-| ADV-08 | Missing | Missing | Missing | Missing | Missing | Missing |
-| OPS-01 | Missing | Missing | Missing | Missing | Missing | Missing |
-| OPS-02 | Missing | Missing | Missing | Missing | Missing | Missing |
-| OPS-03 | Missing | Missing | Missing | Missing | Missing | Missing |
-| OPS-04 | Missing | Missing | Missing | Missing | Missing | Missing |
-| OPS-05 | Missing | Missing | Missing | Missing | Missing | Missing |
-| LEG-01 | Missing | Missing | Missing | Missing | Missing | Missing |
-| LEG-02 | Missing | Missing | Missing | Missing | Missing | Missing |
-| LEG-03 | Missing | Missing | Missing | Missing | Missing | Missing |
-| LEG-04 | Missing | Missing | Missing | Missing | Missing | Missing |
-| LEG-05 | Missing | Missing | Missing | Missing | Missing | Missing |
+| ACC-01 | Missing | Missing | Missing | Missing | Planned: T-ACC-01-{BU,BW,BI,BC,BA,BL,FC,FE} | Missing |
+| ACC-02 | Missing | Missing | Missing | Missing | Planned: T-ACC-02-{BU,BW,BI,BC,BA,FE} | Missing |
+| ACC-03 | Missing | Missing | Missing | Missing | Planned: T-ACC-03-{BU,BW,BI,BC,BA,BL,FC,FE} | Missing |
+| ACC-04 | Missing | Missing | Missing | Missing | Planned: T-ACC-04-{BW,BI,BC,FU} | Missing |
+| ACC-05 | Missing | Missing | Missing | Missing | Planned: T-ACC-05-{BU,BI,BC,BA,BL,FU} | Missing |
+| ACC-06 | Missing | Missing | Missing | Missing | Planned: T-ACC-06-{BU,BW,BI,BC,BA} | Missing |
+| ACC-07 | Missing | Missing | Missing | Missing | Planned: T-ACC-07-{BU,BI,BC,BA,FE} | Missing |
+| ACC-08 | Missing | Missing | Missing | Missing | Planned: T-ACC-08-{BU,BW,BI,BC,BA,FC} | Missing |
+| ACC-09 | Missing | Missing | Missing | Missing | Planned: T-ACC-09-{BU,BI,BC,BA,FC} | Missing |
+| ACC-10 | Missing | Missing | Missing | Missing | Planned: T-ACC-10-{BU,BW,BI,BC,BA,FC} | Missing |
+| ACC-11 | Missing | Missing | Missing | Missing | Planned: T-ACC-11-{BU,BI,BC,BA,FC} | Missing |
+| ACC-12 | Missing | Missing | Missing | Missing | Planned: T-ACC-12-{BW,BI,BC,FC} | Missing |
+| ACC-13 | Missing | Missing | Missing | Missing | Planned: T-ACC-13-{BW,BI,BC,BA,FC} | Missing |
+| ACC-14 | Missing | Missing | Missing | Missing | Planned: T-ACC-14-{BU,BI,BC,FC} | Missing |
+| ACC-15 | Missing | Missing | Missing | Missing | Planned: T-ACC-15-{BU,BI,BC,BA,FC,FE} | Missing |
+| ACC-16 | Missing | Missing | Missing | Missing | Planned: T-ACC-16-{BU,BI,BC,BA,FC} | Missing |
+| ACC-17 | Missing | Missing | Missing | Missing | Planned: T-ACC-17-{BU,BI,BC,FC} | Missing |
+| KITE-01 | Missing | Missing | Missing | Missing | Planned: T-KITE-01-{FC,FE} | Missing |
+| KITE-02 | Missing | Missing | Missing | Missing | Planned: T-KITE-02-{FU,FP,FC} | Missing |
+| KITE-03 | Missing | Missing | Missing | Missing | Planned: T-KITE-03-{FU,FE} | Missing |
+| KITE-04 | Missing | Missing | Missing | Missing | Planned: T-KITE-04-{FU,FE} | Missing |
+| KITE-05 | Missing | Missing | Missing | Missing | Planned: T-KITE-05-{FU,FE} | Missing |
+| KITE-06 | Missing | Missing | Missing | Missing | Planned: T-KITE-06-{FU,FE} | Missing |
+| KITE-07 | Missing | Missing | Missing | Missing | Planned: T-KITE-07-{FU,FC} | Missing |
+| KITE-08 | Missing | Missing | Missing | Missing | Planned: T-KITE-08-{FU,FP} | Missing |
+| MKT-01 | Missing | Missing | Missing | Missing | Planned: T-MKT-01-{FU,FE} | Missing |
+| MKT-02 | Missing | Missing | Missing | Missing | Planned: T-MKT-02-{FU} | Missing |
+| MKT-03 | Missing | Missing | Missing | Missing | Planned: T-MKT-03-{FU,FE} | Missing |
+| MKT-04 | Missing | Missing | Missing | Missing | Planned: T-MKT-04-{FU,FP} | Missing |
+| MKT-05 | Missing | Missing | Missing | Missing | Planned: T-MKT-05-{FU,FP,FE} | Missing |
+| MKT-06 | Missing | Missing | Missing | Missing | Planned: T-MKT-06-{FU,FP} | Missing |
+| MKT-07 | Missing | Missing | Missing | Missing | Planned: T-MKT-07-{FU,FP} | Missing |
+| MKT-08 | Missing | Missing | Missing | Missing | Planned: T-MKT-08-{FU,FE} | Missing |
+| ANA-01 | Missing | Missing | Missing | Missing | Planned: T-ANA-01-{FU,FP} | Missing |
+| ANA-02 | Missing | Missing | Missing | Missing | Planned: T-ANA-02-{FU,FP} | Missing |
+| ANA-03 | Missing | Missing | Missing | Missing | Planned: T-ANA-03-{FU,FP} | Missing |
+| ANA-04 | Missing | Missing | Missing | Missing | Planned: T-ANA-04-{FU,FP} | Missing |
+| ANA-05 | Missing | Missing | Missing | Missing | Planned: T-ANA-05-{FU,FP} | Missing |
+| ANA-06 | Missing | Missing | Missing | Missing | Planned: T-ANA-06-{FU,FP} | Missing |
+| ANA-07 | Missing | Missing | Missing | Missing | Planned: T-ANA-07-{FU,FE} | Missing |
+| UI-01 | Missing | Missing | Missing | Missing | Planned: T-UI-01-{FC,FE} | Missing |
+| UI-02 | Missing | Missing | Missing | Missing | Planned: T-UI-02-{FC} | Missing |
+| UI-03 | Missing | Missing | Missing | Missing | Planned: T-UI-03-{FC,FE} | Missing |
+| UI-04 | Missing | Missing | Missing | Missing | Planned: T-UI-04-{FC} | Missing |
+| UI-05 | Missing | Missing | Missing | Missing | Planned: T-UI-05-{FC} | Missing |
+| UI-06 | Missing | Missing | Missing | Missing | Planned: T-UI-06-{FC,FE} | Missing |
+| UI-07 | Missing | Missing | Missing | Missing | Planned: T-UI-07-{FC,FE} | Missing |
+| UI-08 | Missing | Missing | Missing | Missing | Planned: T-UI-08-{FC,FE} | Missing |
+| UI-09 | Missing | Missing | Missing | Missing | Planned: T-UI-09-{FC,FE,RV} | Missing |
+| UI-10 | Missing | Missing | Missing | Missing | Planned: T-UI-10-{FC} | Missing |
+| UI-11 | Missing | Missing | Missing | Missing | Planned: T-UI-11-{FU,FC,FE} | Missing |
+| AI-01 | Missing | Missing | Missing | Missing | Planned: T-AI-01-{FU,FC,FE} | Missing |
+| AI-02 | Missing | Missing | Missing | Missing | Planned: T-AI-02-{FU,FE} | Missing |
+| AI-03 | Missing | Missing | Missing | Missing | Planned: T-AI-03-{FU,FE} | Missing |
+| AI-04 | Missing | Missing | Missing | Missing | Planned: T-AI-04-{FU,FE} | Missing |
+| AI-05 | Missing | Missing | Missing | Missing | Planned: T-AI-05-{FU,FE} | Missing |
+| AI-06 | Missing | Missing | Missing | Missing | Planned: T-AI-06-{FU,FP} | Missing |
+| AI-07 | Missing | Missing | Missing | Missing | Planned: T-AI-07-{FU} | Missing |
+| AI-08 | Missing | Missing | Missing | Missing | Planned: T-AI-08-{FU,FE} | Missing |
+| ADV-01 | Missing | Missing | Missing | Missing | Planned: T-ADV-01-{FU,FP} | Missing |
+| ADV-02 | Missing | Missing | Missing | Missing | Planned: T-ADV-02-{FU,FC} | Missing |
+| ADV-03 | Missing | Missing | Missing | Missing | Planned: T-ADV-03-{FU,FC,BI,BC} | Missing |
+| ADV-04 | Missing | Missing | Missing | Missing | Planned: T-ADV-04-{FU,FC} | Missing |
+| ADV-05 | Missing | Missing | Missing | Missing | Planned: T-ADV-05-{BI,BC,BA,FU} | Missing |
+| ADV-06 | Missing | Missing | Missing | Missing | Planned: T-ADV-06-{FU} | Missing |
+| ADV-07 | Missing | Missing | Missing | Missing | — | Missing |
+| ADV-08 | Missing | Missing | Missing | Missing | — | Missing |
+| OPS-01 | Missing | Missing | Missing | Missing | Planned: T-OPS-01-{BU,FU} | Missing |
+| OPS-02 | Missing | Missing | Missing | Missing | Planned: T-OPS-02-{BW,FU} | Missing |
+| OPS-03 | Missing | Missing | Missing | Missing | Planned: T-OPS-03-{RV} | Missing |
+| OPS-04 | Missing | Missing | Missing | Missing | Planned: T-OPS-04-{CI} | Missing |
+| OPS-05 | Missing | Missing | Missing | Missing | Planned: T-OPS-05-{CI,RV} | Missing |
+| LEG-01 | Missing | Missing | Missing | Missing | Planned: T-LEG-01-{FC,RV} | Missing |
+| LEG-02 | Missing | Missing | Missing | Missing | Planned: T-LEG-02-{RV} | Missing |
+| LEG-03 | Missing | Missing | Missing | Missing | Planned: T-LEG-03-{RV} | Missing |
+| LEG-04 | Missing | Missing | Missing | Missing | Planned: T-LEG-04-{RV} | Missing |
+| LEG-05 | Missing | Missing | Missing | Missing | Planned: T-LEG-05-{CI} | Missing |
 
 ## 11. Recommended extra features
 

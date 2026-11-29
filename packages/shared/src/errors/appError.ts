@@ -118,6 +118,56 @@ const CATALOGUE = {
     userMessage: 'Kite sent an unexpected answer. Please try again later.',
     retryable: true,
   },
+  // Step 4.3 (KITE_INTEGRATION_DESIGN 4.2, 5.4).
+  KITE_SESSION_EXPIRED: {
+    userMessage: 'Your Kite session has ended. Reconnect to continue.',
+    retryable: false,
+  },
+  KITE_STATE_CONFLICT: {
+    userMessage: 'That cannot be done in the current Kite connection state.',
+    retryable: false,
+  },
+  // Step 4.4 - REST client error map (KITE_INTEGRATION_DESIGN 5.4). Kite's own text is never shown.
+  KITE_PERMISSION_DENIED: {
+    userMessage:
+      'Your Kite app may not include market data. Live data needs a Kite Connect (paid) app.',
+    retryable: false,
+  },
+  KITE_BAD_REQUEST: {
+    userMessage: 'Something in our request was not accepted by Kite. Please report this.',
+    retryable: false,
+  },
+  KITE_ACCOUNT_PROBLEM: {
+    userMessage: 'Kite reported a problem with your account.',
+    retryable: false,
+  },
+  KITE_UPSTREAM_UNAVAILABLE: {
+    userMessage: 'Kite is not responding right now. Please try again shortly.',
+    retryable: true,
+  },
+  KITE_DATA_ERROR: { userMessage: 'Kite could not return data right now.', retryable: true },
+  KITE_UNKNOWN_ERROR: { userMessage: 'Unexpected error from Kite.', retryable: false },
+  KITE_UNEXPECTED_ORDER_ERROR: { userMessage: 'Unexpected response from Kite.', retryable: false },
+  KITE_RATE_LIMITED: {
+    userMessage: 'Too many requests to Kite - slowing down. Please try again shortly.',
+    retryable: true,
+  },
+  KITE_ENDPOINT_CHANGED: {
+    userMessage: 'Kite has changed something; this feature is paused until an update.',
+    retryable: false,
+  },
+  KITE_SERVER_ERROR: { userMessage: 'Kite returned an error.', retryable: false },
+  KITE_TIMEOUT: { userMessage: 'Kite took too long to answer.', retryable: true },
+  KITE_ABORTED: { userMessage: 'The Kite request was cancelled.', retryable: false },
+  KITE_RESPONSE_INVALID: { userMessage: 'Kite sent data we could not read.', retryable: false },
+  KITE_DATA_FORMAT_CHANGED: {
+    userMessage: "Kite's instrument list format changed. The previous list stays in use.",
+    retryable: false,
+  },
+  KITE_CLIENT_BUSY: {
+    userMessage: 'Too many Kite requests are waiting. Please try again in a moment.',
+    retryable: true,
+  },
 } as const satisfies Record<string, { userMessage: string; retryable: boolean }>;
 
 export const APP_ERROR_CODES = Object.keys(CATALOGUE) as (keyof typeof CATALOGUE)[];

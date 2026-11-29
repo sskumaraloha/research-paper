@@ -16,6 +16,7 @@ import { createVaultService } from '../../src/core/vault/vault';
 import { fakeStorageAreas } from '../fakes/chrome.fake';
 import { captureLogger } from '../fakes/logger.fake';
 import { testVaultConfig } from '../fakes/vaultConfig.fake';
+import { testHttp } from './restConfig.fake';
 import { MOCK_ACCESS_TOKEN, MOCK_USER_ID, type MockKite, startMockKite } from './mockKiteServer';
 
 const API_KEY = 'kitetestkey1234';
@@ -52,11 +53,7 @@ async function setup(options: { secret?: string; baseUrl?: string; lock?: boolea
     vault,
     storage,
     client: createKiteClient({
-      baseUrl: options.baseUrl ?? kite.baseUrl,
-      version: '3',
-      timeoutMs: 3000,
-      logger: log.logger,
-      fetch: recordingFetch,
+      http: testHttp(options.baseUrl ?? kite.baseUrl, log.logger, { fetch: recordingFetch }),
     }),
     config: { loginUrl: LOGIN_URL, stateTtlSeconds: 600, redirectUrl: REDIRECT },
     logger: log.logger,
@@ -247,12 +244,7 @@ describe('Kite login against the mock server', () => {
     const empty = createKiteLoginService({
       vault: createVaultService({ storage, config: testVaultConfig(), logger: log.logger }),
       storage,
-      client: createKiteClient({
-        baseUrl: kite.baseUrl,
-        version: '3',
-        timeoutMs: 3000,
-        logger: log.logger,
-      }),
+      client: createKiteClient({ http: testHttp(kite.baseUrl, log.logger) }),
       config: { loginUrl: LOGIN_URL, stateTtlSeconds: 600, redirectUrl: REDIRECT },
       logger: log.logger,
     });

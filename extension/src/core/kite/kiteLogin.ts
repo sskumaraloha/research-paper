@@ -64,6 +64,14 @@ export function createKiteLoginService(deps: KiteLoginDeps) {
   const cryptoImpl = deps.crypto ?? globalThis.crypto;
   // Display name of the last successful login (memory; the session store keeps only design fields).
   let shortName: string | null = null;
+  // Review K-4: prepare/complete run one at a time, so the single-use state is read AND deleted
+  // before a second complete can look at it (two side panels / double submit).
+  let queue: Promise<unknown> = Promise.resolve();
+  const serial = <T>(operation: () => Promise<T>): Promise<T> => {
+    const run = queue.then(operation, operation);
+    queue = run.catch(() => undefined);
+    return run;
+  };
 
   const credentials = async (): Promise<{ apiKey: string; apiSecret: string }> => {
     const status = await vault.status();
@@ -81,60 +89,67 @@ export function createKiteLoginService(deps: KiteLoginDeps) {
 
   return {
     /** Step 1: login URL with v=3, api_key and a one-time state in redirect_params. */
-    async prepare(): Promise<{ loginUrl: string }> {
-      const { apiKey } = await credentials();
-      const state = base64url(cryptoImpl.getRandomValues(new Uint8Array(32)));
-      await storage.set(KITE_LOGIN_STATE_KEY, { state, createdAt: clock() });
-      const url = new URL(config.loginUrl);
-      url.searchParams.set('v', '3');
-      url.searchParams.set('api_key', apiKey);
-      url.searchParams.set('redirect_params', `state=${state}`); // URLSearchParams encodes it
-      return { loginUrl: url.toString() };
-    },
+    prepare: (): Promise<{ loginUrl: string }> =>
+      serial(async () => {
+        const { apiKey } = await credentials();
+        const state = base64url(cryptoImpl.getRandomValues(new Uint8Array(32)));
+        await storage.set(KITE_LOGIN_STATE_KEY, { state, createdAt: clock() });
+        const url = new URL(config.loginUrl);
+        url.searchParams.set('v', '3');
+        url.searchParams.set('api_key', apiKey);
+        url.searchParams.set('redirect_params', `state=${state}`); // URLSearchParams encodes it
+        return { loginUrl: url.toString() };
+      }),
 
     /** Step 2: the final URL launchWebAuthFlow returned -> validated -> exchanged -> confirmed. */
-    async complete(finalUrl: string): Promise<KiteConnection> {
-      // The state is single use: read and delete before anything else.
-      const saved = await storage.get(KITE_LOGIN_STATE_KEY);
-      await storage.remove(KITE_LOGIN_STATE_KEY);
+    complete: (finalUrl: string): Promise<KiteConnection> =>
+      serial(async () => {
+        // The state is single use: read and delete before anything else.
+        const saved = await storage.get(KITE_LOGIN_STATE_KEY);
+        await storage.remove(KITE_LOGIN_STATE_KEY);
 
-      let url: URL;
-      try {
-        url = new URL(finalUrl);
-      } catch {
-        throw fail('malformed-url');
-      }
-      const expected = new URL(config.redirectUrl);
-      if (url.origin !== expected.origin || url.pathname !== expected.pathname)
-        throw fail('wrong-redirect');
-      const params = url.searchParams;
-      const status = params.get('status');
-      if (status !== 'success')
-        throw fail(status === null ? 'missing-status' : 'status-not-success');
-      const requestToken = params.get('request_token') ?? '';
-      if (!REQUEST_TOKEN.test(requestToken)) throw fail('bad-request-token');
-      const state = params.get('state') ?? '';
-      if (saved === undefined || !timingSafeEqual(state, saved.state)) throw fail('state-mismatch');
-      if (clock() - saved.createdAt > config.stateTtlSeconds * 1000) throw fail('state-expired');
+        let url: URL;
+        try {
+          url = new URL(finalUrl);
+        } catch {
+          throw fail('malformed-url');
+        }
+        const expected = new URL(config.redirectUrl);
+        if (url.origin !== expected.origin || url.pathname !== expected.pathname)
+          throw fail('wrong-redirect');
+        const params = url.searchParams;
+        const status = params.get('status');
+        if (status !== 'success')
+          throw fail(status === null ? 'missing-status' : 'status-not-success');
+        const requestToken = params.get('request_token') ?? '';
+        if (!REQUEST_TOKEN.test(requestToken)) throw fail('bad-request-token');
+        const state = params.get('state') ?? '';
+        if (saved === undefined || !timingSafeEqual(state, saved.state))
+          throw fail('state-mismatch');
+        if (clock() - saved.createdAt > config.stateTtlSeconds * 1000) throw fail('state-expired');
 
-      const { apiKey, apiSecret } = await credentials();
-      const checksum = await kiteChecksum(apiKey, requestToken, apiSecret, cryptoImpl);
-      const session = await client.exchangeToken(apiKey, requestToken, checksum);
-      // Confirm the token works and belongs to the same Kite user (owner's Step 4.2).
-      const profile = await client.getProfile(apiKey, session.access_token);
-      if (profile.user_id !== session.user_id) throw fail('profile-mismatch');
+        const { apiKey, apiSecret } = await credentials();
+        const checksum = await kiteChecksum(apiKey, requestToken, apiSecret, cryptoImpl);
+        const session = await client.exchangeToken(apiKey, requestToken, checksum);
+        // Confirm the token works and belongs to the same Kite user (owner's Step 4.2).
+        const profile = await client.getProfile(apiKey, session.access_token);
+        if (profile.user_id !== session.user_id) {
+          // Review K-3: never leave a token we will not use alive at Kite.
+          await client.invalidateToken(apiKey, session.access_token).catch(() => undefined);
+          throw fail('profile-mismatch');
+        }
 
-      await storage.set(KITE_SESSION_KEY, {
-        v: 1,
-        accessToken: session.access_token,
-        apiKey,
-        kiteUserId: session.user_id,
-        loginAt: clock(),
-      });
-      shortName = session.user_shortname ?? null;
-      logger.info('kite: connected');
-      return { connected: true, userIdMasked: maskKiteUserId(session.user_id), shortName };
-    },
+        await storage.set(KITE_SESSION_KEY, {
+          v: 1,
+          accessToken: session.access_token,
+          apiKey,
+          kiteUserId: session.user_id,
+          loginAt: clock(),
+        });
+        shortName = session.user_shortname ?? null;
+        logger.info('kite: connected');
+        return { connected: true, userIdMasked: maskKiteUserId(session.user_id), shortName };
+      }),
 
     async status(): Promise<KiteConnection> {
       const session = await storage.get(KITE_SESSION_KEY);

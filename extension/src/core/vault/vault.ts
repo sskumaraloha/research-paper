@@ -11,6 +11,7 @@
 //   local   vault.kite      {v, kdf, iv, ct}   plaintext {apiKey, apiSecret}
 //   local   vault.gemini    {v, kdf, iv, ct}   plaintext {apiKey}
 //   local   vault.attempts  {v, failures, lastFailureAt, waitUntil}
+//   local   vault.settings  {v, idleMinutes}            (Step 4.5, user's auto-lock choice)
 //   session vault.unlocked  {v, keyB64, unlockedAt, autoLockAt}
 //
 // Spring analogy: a small @Service with a Jasypt-style encryptor whose key comes from the
@@ -59,6 +60,11 @@ export interface VaultStatus {
   autoLockAt?: number;
   /** Epoch ms until which unlock attempts are refused (only while waiting). */
   waitUntil?: number;
+  /** Step 4.5: the idle auto-lock in effect (user setting or config default). */
+  idleMinutes: number;
+  /** Wrong passphrases since the last success (0 when none). */
+  failures: number;
+  idleChoicesMinutes: readonly number[];
 }
 
 export interface Vault {
@@ -70,19 +76,28 @@ export interface Vault {
   /** Locks if the idle or absolute limit passed. Returns true if it locked now. */
   autoLock(): Promise<boolean>;
   changePassphrase(current: string, next: string): Promise<void>;
-  /** Forgot passphrase: deletes every vault key (KITE 2.5). Irreversible. */
+  /** Forgot passphrase / wipe-all: deletes every vault key (KITE 2.5). Irreversible. Works locked. */
   wipe(): Promise<void>;
+  /** Step 4.5: user's idle auto-lock (must be one of config.autoLock.idleChoicesMinutes). */
+  setIdleMinutes(minutes: number): Promise<void>;
   putSecret<S extends VaultSlot>(slot: S, value: SlotValue<S>): Promise<void>;
   /** Decrypted value, or null if the slot is empty. */
   getSecret<S extends VaultSlot>(slot: S): Promise<SlotValue<S> | null>;
   removeSecret(slot: VaultSlot): Promise<void>;
+  /** Step 4.3: whether a slot holds a value. Presence only - works while locked, decrypts nothing. */
+  hasSecret(slot: VaultSlot): Promise<boolean>;
 }
 
 export function createVaultService(deps: VaultDeps): Vault {
   const { storage, config, logger } = deps;
   const clock = deps.clock ?? Date.now;
   const cryptoImpl = deps.crypto ?? globalThis.crypto;
-  const idleMs = config.autoLock.idleMinutes * 60_000;
+  /** Idle limit in effect: the user's choice (storage.local) or the config default. */
+  const idleMsNow = async (): Promise<number> => {
+    const settings = await storage.get(VAULT_KEYS.settings);
+    const minutes = settings?.idleMinutes ?? config.autoLock.idleMinutes;
+    return minutes * 60_000;
+  };
 
   // Step 2.7 review: every public operation runs one at a time (a promise-chain mutex). Without
   // it, parallel unlocks could all pass the wait check, and a putSecret between "new meta written"
@@ -169,6 +184,7 @@ export function createVaultService(deps: VaultDeps): Vault {
 
   const startSession = async (key: CryptoKey): Promise<void> => {
     const now = clock();
+    const idleMs = await idleMsNow();
     const session: VaultUnlocked = {
       v: 1,
       keyB64: await exportRawKey(cryptoImpl, key),
@@ -191,7 +207,7 @@ export function createVaultService(deps: VaultDeps): Vault {
       logger.info('vault: auto-locked on access');
       throw new AppError('VAULT_LOCKED', { safeDetails: { reason: 'auto-lock' } });
     }
-    const autoLockAt = Math.min(now + idleMs, session.unlockedAt + maxMs);
+    const autoLockAt = Math.min(now + (await idleMsNow()), session.unlockedAt + maxMs);
     if (autoLockAt !== session.autoLockAt) {
       await storage.set(VAULT_KEYS.unlocked, { ...session, autoLockAt });
     }
@@ -263,13 +279,20 @@ export function createVaultService(deps: VaultDeps): Vault {
     status: () =>
       serial(async () => {
         const meta = await storage.get(VAULT_KEYS.meta);
-        const status: VaultStatus = { exists: meta !== undefined, unlocked: false };
+        const status: VaultStatus = {
+          exists: meta !== undefined,
+          unlocked: false,
+          idleMinutes: (await idleMsNow()) / 60_000,
+          failures: 0,
+          idleChoicesMinutes: config.autoLock.idleChoicesMinutes,
+        };
         const session = await storage.get(VAULT_KEYS.unlocked);
         if (meta !== undefined && session !== undefined && !lockDue(session, clock())) {
           status.unlocked = true;
           status.autoLockAt = Math.min(session.autoLockAt, session.unlockedAt + maxMs);
         }
         const attempts = await storage.get(VAULT_KEYS.attempts);
+        if (attempts !== undefined) status.failures = attempts.failures;
         if (attempts !== undefined && attempts.waitUntil > clock()) {
           status.waitUntil = attempts.waitUntil;
         }
@@ -334,6 +357,7 @@ export function createVaultService(deps: VaultDeps): Vault {
         await storage.remove(
           VAULT_KEYS.meta,
           VAULT_KEYS.attempts,
+          VAULT_KEYS.settings,
           VAULT_KEYS.unlocked,
           ...VAULT_SLOTS.map((slot) => VAULT_KEYS.slots[slot]),
         );
@@ -368,5 +392,23 @@ export function createVaultService(deps: VaultDeps): Vault {
         await sessionKey();
         await storage.remove(VAULT_KEYS.slots[slot]);
       }),
+
+    setIdleMinutes: (minutes) =>
+      serial(async () => {
+        if (!config.autoLock.idleChoicesMinutes.includes(minutes)) {
+          throw new AppError('INVALID_MESSAGE', { safeDetails: { field: 'idleMinutes' } });
+        }
+        await storage.set(VAULT_KEYS.settings, { v: 1, idleMinutes: minutes });
+        // Applies at once to an open session (shorter or longer), never past the absolute limit.
+        const session = await storage.get(VAULT_KEYS.unlocked);
+        if (session !== undefined && !lockDue(session, clock())) {
+          const autoLockAt = Math.min(clock() + minutes * 60_000, session.unlockedAt + maxMs);
+          await storage.set(VAULT_KEYS.unlocked, { ...session, autoLockAt });
+        }
+        logger.info('vault: auto-lock changed', { idleMinutes: minutes });
+      }),
+
+    hasSecret: (slot) =>
+      serial(async () => (await storage.get(VAULT_KEYS.slots[slot])) !== undefined),
   };
 }

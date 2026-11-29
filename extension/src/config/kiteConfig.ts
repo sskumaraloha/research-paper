@@ -1,6 +1,17 @@
 // Versioned Kite onboarding config (KITE_INTEGRATION_DESIGN 1.2, CLAUDE.md A5): the plan price and
 // links live HERE, never in UI strings. Validated with zod when the module loads (fail fast).
 import { z } from 'zod';
+import { isValidTimeZone } from '../core/kite/sessionExpiry';
+
+const Bucket = z.strictObject({
+  ratePerSecond: z.number().positive().max(100),
+  /** Tokens that may be spent at once (1 = no bursting). */
+  burst: z.int().min(1).max(100),
+  /** Waiting requests per bucket; more -> KITE_CLIENT_BUSY. */
+  maxQueue: z.int().min(1).max(1000),
+});
+const BucketName = z.enum(['quote', 'historical', 'other']);
+export type KiteBucketName = z.infer<typeof BucketName>;
 
 export const KiteConfigSchema = z.strictObject({
   version: z.literal(1),
@@ -32,6 +43,81 @@ export const KiteConfigSchema = z.strictObject({
     /** Per-request timeout; pykiteconnect's default is 7 s. */
     timeoutMs: z.int().min(1000).max(60_000),
   }),
+  /**
+   * Step 4.3 - daily access-token flush (EF-A "Access token expiry", verified 2026-11-28: 6 AM the
+   * next day). Local wall-clock time in an IANA zone; never hardcoded in code (A5).
+   */
+  session: z.strictObject({
+    expiresAtLocal: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    timeZone: z.string().min(1).max(64).refine(isValidTimeZone, 'Unknown IANA time zone'),
+    source: z.string().min(1),
+    checkedOn: z.iso.date(),
+  }),
+  /**
+   * Step 4.4 - REST client (KITE_INTEGRATION_DESIGN 5.1-5.3). Limits are external facts: each block
+   * carries source + checkedOn. A re-check on 2026-11-29 could not reach kite.trade (DNS blocked in
+   * the build session); the official clients (pykiteconnect, gokiteconnect, kiteconnectjs) do not
+   * encode rate limits, so the 2026-11-28 official-page values stand (EXTERNAL_FACTS).
+   */
+  rest: z.strictObject({
+    rateLimits: z.strictObject({
+      source: z.string().min(1),
+      checkedOn: z.iso.date(),
+      buckets: z.strictObject({
+        quote: Bucket,
+        historical: Bucket,
+        other: Bucket,
+      }),
+      /** Which bucket each endpoint draws from. */
+      endpoints: z.strictObject({
+        profile: BucketName,
+        sessionToken: BucketName,
+        sessionInvalidate: BucketName,
+        instruments: BucketName,
+        quote: BucketName,
+        ltp: BucketName,
+        ohlc: BucketName,
+        historical: BucketName,
+      }),
+    }),
+    timeouts: z.strictObject({
+      defaultMs: z.int().min(1000).max(60_000),
+      instrumentsMs: z.int().min(1000).max(300_000),
+      historicalMs: z.int().min(1000).max(60_000),
+    }),
+    retry: z.strictObject({
+      baseMs: z.int().min(1).max(10_000),
+      capMs: z.int().min(1).max(120_000),
+      /** Total attempts including the first. */
+      maxAttempts: z.int().min(1).max(10),
+      statuses: z.array(z.int().min(400).max(599)).max(10),
+      /** Upper bound for a Retry-After wait (whether Kite sends the header: NOT VERIFIED). */
+      maxRetryAfterMs: z.int().min(0).max(120_000),
+    }),
+    batch: z.strictObject({
+      source: z.string().min(1),
+      checkedOn: z.iso.date(),
+      quote: z.int().min(1).max(5000),
+      ltp: z.int().min(1).max(5000),
+      ohlc: z.int().min(1).max(5000),
+    }),
+    instruments: z.strictObject({
+      source: z.string().min(1),
+      checkedOn: z.iso.date(),
+      /** Exact CSV header, in order; anything else -> KITE_DATA_FORMAT_CHANGED. */
+      columns: z.array(z.string().min(1).max(40)).min(1).max(40),
+    }),
+    historical: z.strictObject({
+      source: z.string().min(1),
+      checkedOn: z.iso.date(),
+      intervals: z
+        .array(z.string().regex(/^[a-z0-9]{3,12}$/))
+        .min(1)
+        .max(20),
+      /** Max days per request per interval: NOT VERIFIED (O-4) -> empty = not enforced client-side. */
+      maxDaysPerRequest: z.record(z.string(), z.int().min(1).max(10_000)),
+    }),
+  }),
 });
 export type KiteConfig = z.infer<typeof KiteConfigSchema>;
 
@@ -53,6 +139,94 @@ export const KITE_CONFIG: KiteConfig = KiteConfigSchema.parse({
   developerConsoleUrl: 'https://developers.kite.trade/',
   login: { url: 'https://kite.zerodha.com/connect/login', stateTtlSeconds: 600 },
   api: { baseUrl: 'https://api.kite.trade', version: '3', timeoutMs: 7000 },
+  session: {
+    expiresAtLocal: '06:00',
+    timeZone: 'Asia/Kolkata',
+    source: 'kite.trade/docs/connect/v3/user (EF-A "Access token expiry")',
+    checkedOn: '2026-11-28',
+  },
+  rest: {
+    rateLimits: {
+      // EF-A "REST rate limits": quote 1/s, historical 3/s, all other endpoints 10/s (orders 10/s,
+      // never called - A3). Official page kite.trade/docs/connect/v3/exceptions, checked
+      // 2026-11-28; re-check 2026-11-29 blocked (kite.trade unreachable), official clients do not
+      // state limits. ltp/ohlc share the quote bucket and per-key vs per-user scope are NOT
+      // VERIFIED (EF-A "Rate-limit scope details") -> the conservative shared bucket.
+      source: 'kite.trade/docs/connect/v3/exceptions (API rate limit table)',
+      checkedOn: '2026-11-28',
+      buckets: {
+        quote: { ratePerSecond: 1, burst: 1, maxQueue: 20 },
+        historical: { ratePerSecond: 3, burst: 1, maxQueue: 20 },
+        other: { ratePerSecond: 10, burst: 1, maxQueue: 20 },
+      },
+      endpoints: {
+        profile: 'other',
+        sessionToken: 'other',
+        sessionInvalidate: 'other',
+        instruments: 'other',
+        quote: 'quote',
+        ltp: 'quote',
+        ohlc: 'quote',
+        historical: 'historical',
+      },
+    },
+    // 7 s = official client default (pykiteconnect/gokiteconnect/kiteconnectjs, re-checked
+    // 2026-11-29); instruments (large CSV) and historical are [TA] (KITE 5.3).
+    timeouts: { defaultMs: 7000, instrumentsMs: 60_000, historicalMs: 10_000 },
+    // KITE 5.3 [TA]: full-jitter exponential backoff; retry idempotent GETs only.
+    retry: {
+      baseMs: 500,
+      capMs: 8000,
+      maxAttempts: 3,
+      statuses: [429, 502, 503, 504],
+      maxRetryAfterMs: 30_000,
+    },
+    batch: {
+      // EF-A "Quote instrument limits": /quote 500, /quote/ohlc 1000, /quote/ltp 1000 per request.
+      source: 'kite.trade/docs/connect/v3/market-quotes',
+      checkedOn: '2026-11-28',
+      quote: 500,
+      ltp: 1000,
+      ohlc: 1000,
+    },
+    instruments: {
+      // EF-A "Instruments CSV columns" (official page 2026-11-28); same 12 columns in the official
+      // gokiteconnect Instrument struct (re-checked 2026-11-29).
+      source: 'kite.trade/docs/connect/v3/market-quotes; gokiteconnect market.go',
+      checkedOn: '2026-11-29',
+      columns: [
+        'instrument_token',
+        'exchange_token',
+        'tradingsymbol',
+        'name',
+        'last_price',
+        'expiry',
+        'strike',
+        'tick_size',
+        'lot_size',
+        'instrument_type',
+        'segment',
+        'exchange',
+      ],
+    },
+    historical: {
+      // EF-A "Historical candles" (official page 2026-11-28); params from/to/continuous/oi and the
+      // candle array [ts, o, h, l, c, v(, oi)] re-checked in gokiteconnect + kiteconnectjs 2026-11-29.
+      source: 'kite.trade/docs/connect/v3/historical; gokiteconnect market.go',
+      checkedOn: '2026-11-29',
+      intervals: [
+        'minute',
+        'day',
+        '3minute',
+        '5minute',
+        '10minute',
+        '15minute',
+        '30minute',
+        '60minute',
+      ],
+      maxDaysPerRequest: {}, // NOT VERIFIED (O-4)
+    },
+  },
 });
 
 /** "Rs 500" from config - the only place the number becomes text. */

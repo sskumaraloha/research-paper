@@ -4,8 +4,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { usePing } from '../shared/usePing';
 import { AccountApiProvider, busAccountRequest } from './account/accountApi';
 import { AccountApp } from './account/AccountApp';
+import { KiteConnectionProvider } from './kite/kiteConnectionContext';
 import { chromeKiteSetupDeps, KiteSetupProvider } from './kite/kiteSetupApi';
 import { KiteSection } from './kite/KiteSection';
+import { KiteStatusBar } from './kite/KiteStatusBar';
+import { VaultSection } from './vault/VaultSection';
 
 export function App(): React.JSX.Element {
   const request = useMemo(busAccountRequest, []);
@@ -21,7 +24,13 @@ export function App(): React.JSX.Element {
     <main>
       <h1>Option Chain Learning Tool</h1>
       <KiteSetupProvider value={kiteDeps}>
-        <KiteSection onWizard={setWizardOpen} />
+        <KiteConnectionProvider>
+          {/* Step 4.3: status bar first (FRONTEND_DESIGN 2: status bar -> Reconnect / Unlock) */}
+          {wizardOpen ? null : <KiteStatusBar />}
+          <KiteSection onWizard={setWizardOpen} />
+          {/* Step 4.5: vault lock/unlock, auto-lock, change passphrase, wipe */}
+          {wizardOpen ? null : <VaultSection />}
+        </KiteConnectionProvider>
       </KiteSetupProvider>
       {wizardOpen ? null : (
         <AccountApiProvider value={request}>

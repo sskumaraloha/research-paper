@@ -97,7 +97,7 @@ async function codeOf(promise: Promise<unknown>): Promise<string> {
 describe('create / unlock / lock', () => {
   it('creates a vault, stores secrets encrypted, and reads them back', async () => {
     const { vault } = setup();
-    expect(await vault.status()).toEqual({ exists: false, unlocked: false });
+    expect(await vault.status()).toMatchObject({ exists: false, unlocked: false });
     await vault.createVault(PASS);
     expect((await vault.status()).unlocked).toBe(true);
     await vault.putSecret('kite', KITE);
@@ -474,7 +474,7 @@ describe('wipe', () => {
     await vault.wipe();
     expect([...areas.local.data.keys()]).toEqual([]);
     expect([...areas.session.data.keys()]).toEqual([]);
-    expect(await vault.status()).toEqual({ exists: false, unlocked: false });
+    expect(await vault.status()).toMatchObject({ exists: false, unlocked: false });
     await vault.createVault(PASS2); // can start over
   });
 });

@@ -186,18 +186,22 @@ worker, OS = offscreen document, HO = order hand-off page.
 
 | Message | From -> To | Payload (zod sketch) | Response | Timeout | Req |
 |---|---|---|---|---|---|
-| `vault.status` | SP, PU, OP -> SW | `{}` | `{exists: boolean, unlocked: boolean, autoLockAt?: iso, waitUntil?: iso}` | 2 s | KITE-02 |
+| `vault.status` | SP, PU, OP -> SW | `{}` | `{exists, unlocked, autoLockAt: epochMs \| null, waitUntil: epochMs \| null, failures, idleMinutes, idleChoicesMinutes}` (built Step 4.5, ADR-043) | 5 s | KITE-02 |
 | `vault.create` | SP -> SW | `{passphrase: string.min(cfg), kite: {apiKey: string.min(1), apiSecret: string.min(1)}}` **sensitive** | `{ok: true}` | 20 s | KITE-01/02 |
 | `vault.unlock` | SP, OP -> SW | `{passphrase: string}` **sensitive** | `{unlocked: true}` \| error `VAULT_WRONG_PASSPHRASE` / `VAULT_WAIT {until}` | 20 s (PBKDF2) | KITE-02 |
-| `vault.lock` | SP, PU, OP -> SW | `{}` | `{ok}` | 2 s | KITE-02 |
-| `vault.reset` | SP, OP -> SW | `{confirm: literal('RESET')}` | `{ok}` | 5 s | KITE-07 |
+| `vault.lock` | SP, PU, OP -> SW | `{}` | `{}` (Step 4.5) | 5 s | KITE-02 |
+| `vault.changePassphrase` | SP, OP -> SW | `{currentPassphrase, newPassphrase}` **sensitive** | `{}` (Step 4.5: verify + re-encrypt all entries in one storage write) | 120 s | KITE-02 |
+| `vault.setAutoLock` | SP, OP -> SW | `{idleMinutes: one of config choices}` | `{}` (Step 4.5) | 5 s | KITE-02 |
+| `vault.reset` | SP, OP -> SW | `{confirm: literal('RESET')}` | `{remote: INVALIDATED \| FAILED \| NOT_NEEDED}` (Step 4.5 wipe-all; works locked; disconnects Kite first) | 20 s | KITE-07 |
 | `vault.setGeminiKey` | SP, OP -> SW | `{apiKey: string.min(1)}` **sensitive** | `{ok, last4}` | 10 s | AI-01 |
 | `vault.removeGeminiKey` | SP, OP -> SW | `{}` | `{ok}` | 5 s | AI-01 |
-| `kite.status` | SP, PU, OP, OS -> SW | `{}` | `KiteStatus {state, since, kiteUserId?, error?}` | 2 s | KITE-08 |
+| `kite.status` | SP, PU, OP, OS -> SW | `{}` | `KiteStatus {state, since, userIdMasked, shortName, vaultUnlocked, expiresAt, staleSince, reason}` (built Step 4.3, ADR-041; state = NOT_CONFIGURED/LOCKED/DISCONNECTED/CONNECTING/CONNECTED/EXPIRED/ERROR) | 5 s | KITE-08 |
 | `kite.login.prepare` | SP -> SW | `{}` | `{loginUrl: url}` | 5 s | KITE-03 |
 | `kite.login.complete` | SP -> SW | `{finalUrl: url}` | `KiteStatus` | 20 s | KITE-03/04 |
-| `kite.disconnect` | SP, PU, OP -> SW | `{}` | `KiteStatus` | 10 s | KITE-06 |
-| `kite.forget` | OP, SP -> SW | `{confirm: literal('FORGET')}` | `{ok}` | 10 s | KITE-07 |
+| `kite.login.cancel` | SP -> SW | `{}` | `KiteStatus` (Step 4.3: login window closed -> DISCONNECTED) | 5 s | KITE-03 |
+| `kite.disconnect` | SP, PU, OP -> SW | `{}` | `{status: KiteStatus, remote: INVALIDATED \| FAILED \| NOT_NEEDED}` (Step 4.3) | 15 s | KITE-06 |
+| `kite.forget` | OP, SP -> SW | `{confirm: literal('FORGET')}` | `KiteStatus` (Step 4.3) | 15 s | KITE-07 |
+| `kite.checkConnection` | SP, OP -> SW | `{}` | `KiteStatus` (Step 4.3: `GET /user/profile`; 403 TokenException -> EXPIRED) | 15 s | KITE-05/08 |
 | `kite.testConnection` | OP, SP -> SW | `{}` | `{ok, kiteUserId}` | 10 s | KITE-01 |
 | `kite.rest` | OS -> SW | `{endpoint: enum(K4..K9), params: object}` | `{data}` \| Kite AppError (KITE 5.4) | per endpoint +5 s | MKT-01..04, ANA-03 |
 | `market.status` | SP, PU -> SW | `{}` | `{status: enum(MKT-07), nextChangeAt?, holidayName?}` | 2 s | MKT-07 |
@@ -229,7 +233,7 @@ are consumed by the SW, which returns only `UserSummary` to the page.
 
 | Event / port | From -> To | Payload | Req |
 |---|---|---|---|
-| `kite.status.changed` | SW -> all | `KiteStatus` | KITE-05/08, UI-08 |
+| `kite.status.changed` | SW -> all | Built in Step 4.3 as a `chrome.storage.onChanged` notification for `storage.session 'kite.status'`; pages then call `kite.status` (masked view) - ADR-041 | KITE-05/08, UI-08 |
 | `vault.changed` | SW -> all | `{unlocked}` | KITE-02 |
 | `market.status.changed` | SW -> all | `{status, nextChangeAt}` | MKT-07, UI-08 |
 | `auth.changed` | SW -> all | `{signedIn, reason?: 'REUSE' \| 'EXPIRED' \| 'LOGOUT'}` | ACC-03/04/05 |

@@ -1354,3 +1354,157 @@ Decisions:
    KITE_UNAVAILABLE, KITE_UNEXPECTED.
 7. The owner's real-key test is a manual checklist: docs/MANUAL_KITE_TEST.md (what to report, no
    secrets). Disconnect, expiry handling and the full client are later steps.
+
+## ADR-041: Step 4.3 Kite session lifecycle and daily expiry
+
+Status: Accepted (agent, within owner Step 4.3). Date: 2026-11-29.
+
+Context: owner Step 4.3 (state machine, expiry detection, disconnect/forget, status bar + badge);
+KITE_INTEGRATION_DESIGN 3.4, 4, 5.4; API_CONTRACTS 5.2/5.3. Facts: EF-A "Access token expiry",
+"Logout / invalidation", "Session-expiry signal" (official pages 2026-11-28); the invalidation call
+re-checked 2026-11-29 in pykiteconnect `invalidate_access_token` (DELETE, query parameters).
+
+Decisions:
+1. **States = the owner's list:** NOT_CONFIGURED, LOCKED, DISCONNECTED, CONNECTING, CONNECTED,
+   EXPIRED, ERROR (design 4.1 called the first NO_VAULT and also had OFFLINE). OFFLINE is not a
+   state: network trouble keeps the state and is shown as an error (`KITE_UNAVAILABLE`); the
+   "offline" banner belongs to the UI state matrix (FRONTEND_DESIGN 4.1 prio 1, later step).
+   NOT_CONFIGURED = no vault OR no Kite keys in it.
+2. **One transition table, 12 events** (`core/kite/connectionMachine.ts`, pure): 23 legal pairs,
+   the other 61 are refused (`KITE_STATE_CONFLICT`, logged). Rules: locking the vault does not end a
+   Kite session (CONNECTED/ERROR ignore VAULT_LOCKED; the status carries `vaultUnlocked`);
+   CONNECTED -> CONNECTING is illegal (disconnect first); keys can be forgotten only from
+   DISCONNECTED (the service disconnects first); EXPIRED can only be left by a new login, a
+   disconnect, a vault lock or a reset - never silently.
+3. **Reconcile instead of trusting memory:** the worker is short-lived, so every status read (and
+   worker start, unlock, alarm) compares the stored state with facts (vault exists/unlocked, Kite
+   slot present, session present, daily time passed, login attempt older than the login-state TTL)
+   and applies at most a few legal events (`reconcileEvent`). A missed alarm is caught this way.
+   Overnight both the token and the vault expire: LOCKED wins (FRONTEND_DESIGN 4.1 precedence), the
+   reason (`DAILY_EXPIRY` / `TOKEN_REJECTED`) and the stale time stay in the status.
+4. **Expiry detection:** (a) any Kite REST error `TokenException` with HTTP 403, except on the
+   login exchange itself (there it stays `KITE_TOKEN_REJECTED`), becomes `KITE_SESSION_EXPIRED`
+   (`classifyKiteError`); (b) proactively, `chrome.alarms` at the next `session.expiresAtLocal` in
+   `session.timeZone` after `loginAt` (config `06:00` / `Asia/Kolkata`, A5; Intl arithmetic, DST
+   safe). On EXPIRED (idempotent): stop live data, remove `kite.session` (token), clear the alarm,
+   keep the user id for "Reconnect as ...", set `staleSince`. No retry, no login window without a
+   click. "Check connection" (`GET /user/profile`, design 3.5) is the user-visible way to test.
+5. **Disconnect = local first, then one `DELETE /session/token?api_key&access_token`** with
+   `X-Kite-Version: 3` and the Authorization header like the official client. Result `remote`:
+   INVALIDATED / FAILED (shown, not blocking) / NOT_NEEDED (no token, e.g. from EXPIRED). The UI
+   says it does not log the user out of Kite web/app. The client logs only the route, never the
+   query (the token is in it).
+6. **Forget** (`kite.forget {confirm:'FORGET'}`) after a confirmation dialog in the UI; needs an
+   unlocked vault (same rule as other vault changes, Step 2.7); disconnects first; wipes the whole
+   vault when only the Kite keys are in it (so the set-up wizard works again), otherwise removes
+   only the Kite slot (the AI key, Phase 10, stays). Vault gains `hasSecret(slot)` (presence only,
+   no decryption) for this and for "configured" while locked.
+7. **Status out of the worker:** `storage.session 'kite.status'` record (masked view through
+   `kite.status`); pages subscribe to `chrome.storage.onChanged` for that key as the
+   `kite.status.changed` event (API_CONTRACTS 5.3) and re-ask the worker, so the raw record (full
+   user id) is never rendered. Badge via `chrome.action` (no extra permission): '' / LOCK / OFF /
+   ... / ON / EXP / ERR with FRONTEND_DESIGN colours and a words-only tooltip. Side-panel status bar
+   with one action per state (`aria-live="polite"`).
+8. **Live data:** no WebSocket or poller exists yet (Phase 5). The service calls a
+   `LiveDataControl.stop()` on EXPIRED/DISCONNECTED; production wires `NO_LIVE_DATA_YET` until
+   Step 5.x provides the offscreen WebSocket control. Likewise "UI keeps last data marked stale" is
+   delivered as `staleSince` in the status + the status-bar note; the chain views that will show
+   the data do not exist yet.
+9. New messages: `kite.login.cancel`, `kite.disconnect`, `kite.forget`, `kite.checkConnection`;
+   `kite.status` / `kite.login.complete` now return `KiteStatus` (replaces `KiteConnection`). New
+   AppError codes: `KITE_SESSION_EXPIRED`, `KITE_STATE_CONFLICT`.
+
+## ADR-042: Step 4.4 Kite REST client
+
+Status: Accepted (agent, within owner Step 4.4). Date: 2026-11-29.
+
+Context: owner Step 4.4 (typed client for profile, instruments CSV, quote, ltp, ohlc, historical;
+per-endpoint token buckets, timeout, abort, safe retries, zod validation, redacted logging, error
+map). KITE_INTEGRATION_DESIGN 5.1-5.4. The pack says "re-verify per-endpoint limits first".
+
+Decisions:
+1. **Limits re-verification:** kite.trade could not be reached from the session (curl and the
+   web-fetch tool both: DNS ENOTFOUND, B-3). Zerodha's official clients (pykiteconnect,
+   gokiteconnect, kiteconnectjs, fetched 2026-11-29) do not encode rate limits, so the values stay
+   the official-page values checked 2026-11-28 (quote 1/s, historical 3/s, other 10/s; batch
+   500/1000/1000). They live in `KITE_CONFIG.rest` with `source` + `checkedOn` and comments. What
+   the clients DID confirm (2026-11-29) is recorded in EXTERNAL_FACTS: routes, `i=` keys, the
+   historical query (`from`/`to` as `yyyy-mm-dd hh:mm:ss`, `continuous`, `oi` 0/1), candle arrays
+   `[ts, o, h, l, c, v(, oi)]` with `+0530` timestamps, the 12 CSV columns, quote `oi`, 7 s default
+   timeout. Owner: paste the kite.trade exceptions page to close the re-check.
+2. **One HTTP core** (`core/kite/rest/kiteHttp.ts`) for every Kite REST call, including the Step
+   4.2/4.3 session calls (exchange, profile, invalidate - `kiteClient.ts` now delegates to it), so
+   there is exactly one set of buckets per browser profile (KITE 5.2). ltp and ohlc share the quote
+   bucket (scope NOT VERIFIED -> conservative). Token bucket: continuous refill, `burst` 1,
+   FIFO queue capped at `maxQueue` 20 -> `KITE_CLIENT_BUSY`; a waiting request can be aborted.
+3. **Timeouts and abort:** per-attempt timeout (7 s default = official clients; instruments 60 s,
+   historical 10 s `[TA]`) + the caller's AbortSignal -> `KITE_TIMEOUT` / `KITE_ABORTED`.
+4. **Retries only where safe:** GET only (POST exchange and DELETE invalidate never), on network
+   failure, timeout and HTTP 429/502/503/504 (config). Not on 400/403/404/405/410/500.
+   Exponential backoff with full jitter `random(0, min(cap, base x 2^n))`, base 500 ms, cap 8 s,
+   3 attempts; `Retry-After` honoured up to 30 s (whether Kite sends it: NOT VERIFIED).
+5. **Validation:** every JSON body must be a Kite envelope and the data must pass zod; schema
+   drift / malformed JSON -> `KITE_RESPONSE_INVALID` with the differing field PATHS only (never
+   values), not retried. Schemas are non-strict: new Kite fields are ignored, missing or retyped
+   required fields fail. Quote OI accepts `oi` or `open_interest` (EF-A inconsistency).
+6. **Error map** = KITE 5.4 table as one ordered function `mapKiteError` (12 rows, each tested).
+   Codes added to AppError. Deviation from the design text: transport failures keep the existing
+   `KITE_UNAVAILABLE` (Step 4.2/4.3 behaviour) instead of a new `NETWORK_OFFLINE`; 404/405/410 is
+   checked before UserException/permission. Faults (bad request, permission, server, unknown,
+   endpoint changed, invalid response, order-type exception) move the connection to ERROR via
+   `isKiteServiceFault`; transient errors keep the state.
+7. **Instruments CSV:** gzip handled both ways (Content-Encoding by fetch; a raw `.gz` body by
+   magic bytes + `DecompressionStream` - O-2 not verified), RFC 4180 quoting, exact header check
+   -> `KITE_DATA_FORMAT_CHANGED`, bad rows counted and skipped. The parser is pure so Phase 5 can
+   run it in a Web Worker (MKT-01).
+8. **Historical:** `maxDaysPerRequest` is NOT VERIFIED (O-4) and left empty; the client enforces a
+   value only once one is configured (design said "disabled until set" - the owner's pack asks for
+   the client now; Kite's own 400 maps to `KITE_BAD_REQUEST`). from/to are passed as
+   exchange-local strings like the official clients.
+9. **Logging:** only method-free route, status, attempt, delay, error code/type and Kite's message
+   (200 chars, pattern-redacted). Never URLs with queries, headers or bodies (tokens live there).
+10. **Wiring:** the service worker creates the market-data client (`kiteRest`) with the session
+    from `storage.session` and an observer that feeds the Step 4.3 state machine
+    (403 TokenException -> EXPIRED; faults -> ERROR; success clears ERROR). Its callers (instrument
+    load, chain) arrive in Phase 5; no bus message exposes it yet.
+
+## ADR-043: Step 4.5 vault hardening and UX
+
+Status: Accepted (agent, within owner Step 4.5). Date: 2026-11-29.
+
+Context: owner Step 4.5 (configurable idle auto-lock, lock on browser restart, unlock screen with a
+local attempt limit, change passphrase re-encrypting all entries atomically, wipe-all, security
+scan of chrome.storage.local + IndexedDB). Most crypto existed since Step 2.3 (ADR-028); this step
+completes the behaviour, exposes it, and proves it.
+
+Decisions:
+1. **Idle auto-lock is a user setting** `storage.local vault.settings {idleMinutes}` limited to
+   config `autoLock.idleChoicesMinutes` (5, 15, 30, 60, 120, 240 `[TA]`; default 60, config refine
+   keeps the default inside the list). It applies at once to an open session and to every later
+   unlock; the absolute limit (12 h) still caps it. Each vault use pushes the idle deadline (as
+   before).
+2. **Background auto-lock:** a `chrome.alarms` alarm every minute calls `vault.autoLock()`; on a lock
+   the Kite state is reconciled (badge/status bar). Before, an idle vault locked only at its next
+   use, so the key stayed in storage.session longer than the setting said.
+3. **Browser restart = locked:** unchanged by design - the key lives only in storage.session, which
+   Chrome clears on restart. Now proven in real Chrome (e2e relaunches the same profile).
+4. **Attempt limit is enforced in the worker, shown in the UI:** unchanged policy (5 free, then
+   30 s / 1 min / 5 min / 15 min, persisted in storage.local). It also guards change-passphrase
+   (the current passphrase is verified through the same path). `vault.status` now returns
+   `failures` and `waitUntil`; a shared `VaultUnlockForm` shows a live m:ss countdown and disables
+   the button (used by the Kite card and the new Vault card).
+5. **Change passphrase is atomic:** all entries are decrypted with the old key and re-encrypted
+   under a new salt and fresh IVs in memory first, then written with ONE `chrome.storage.local.set`
+   (meta + every slot). Any failure before or during that write leaves storage byte-identical and
+   the old passphrase working (tests inject a storage failure and a corrupt entry).
+6. **Wipe-all** (`vault.reset {confirm:'RESET'}`): works while locked (the forgot-passphrase path,
+   KITE 2.5); disconnects Kite first (one invalidate attempt), then removes every vault key incl.
+   settings and attempts; Kite state -> NOT_CONFIGURED. UI requires typing RESET (case-sensitive).
+   Market data / journal clearing stays with `data.clearLocal` (later step).
+7. **Security scan:** a test-only scanner looks for each secret as plain text, in 8 encodings and as
+   ANY 8-character window. Run (a) at unit level over every storage.local key and every store of
+   every IndexedDB database after a whole session of use (real schema via fake-indexeddb), and
+   (b) in real Chrome over `chrome.storage.local.get(null)` and `indexedDB.databases()`. Test
+   secrets are chosen without shared fragments or dictionary words, otherwise the window check
+   reports the overlap (found and fixed in the fixtures, not in product code). Note: the running
+   extension creates no IndexedDB database yet (Phase 5), so (b) currently covers storage.local.

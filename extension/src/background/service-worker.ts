@@ -13,7 +13,11 @@ import { createAccountHandlers, createApiClient, createTokenStore } from '../cor
 import { chromeRuntime, createBusServer } from '../core/bus';
 import { KITE_CONFIG } from '../config/kiteConfig';
 import { createKiteClient } from '../core/kite/kiteClient';
+import { createKiteHttp } from '../core/kite/rest/kiteHttp';
+import { createKiteRestClient } from '../core/kite/rest/kiteRestClient';
+import { createKiteConnectionService, NO_LIVE_DATA_YET } from '../core/kite/kiteConnection';
 import { createKiteLoginService } from '../core/kite/kiteLogin';
+import { badgeFor } from '../core/kite/statusBadge';
 import { createKiteSetupHandlers } from '../core/kite/kiteSetupHandlers';
 import { chromeStorageAreas, createTypedStorage } from '../core/storage/chromeStorage';
 import { DEFAULT_VAULT_CONFIG } from '../core/vault/config';
@@ -153,6 +157,93 @@ const vault = createVaultService({
   config: DEFAULT_VAULT_CONFIG,
   logger: logger.child('vault'),
 });
+// Step 4.4: ONE HTTP core per browser profile = one set of rate-limit buckets (KITE 5.2) for the
+// session calls (login, check, disconnect) and the market-data client.
+const kiteHttp = createKiteHttp({
+  baseUrl: KITE_CONFIG.api.baseUrl,
+  version: KITE_CONFIG.api.version,
+  rest: KITE_CONFIG.rest,
+  logger: logger.child('kite-api'),
+});
+const kiteClient = createKiteClient({ http: kiteHttp });
+const KITE_EXPIRY_ALARM = 'kite.sessionExpiry';
+// Step 4.3: connection state machine, daily expiry, disconnect/forget, badge.
+const kiteConnection = createKiteConnectionService({
+  vault,
+  storage,
+  client: kiteClient,
+  config: {
+    expiresAtLocal: KITE_CONFIG.session.expiresAtLocal,
+    timeZone: KITE_CONFIG.session.timeZone,
+    loginStateTtlSeconds: KITE_CONFIG.login.stateTtlSeconds,
+  },
+  logger: logger.child('kite-connection'),
+  liveData: NO_LIVE_DATA_YET, // Phase 5 plugs the offscreen WebSocket in here
+  indicator: {
+    show: async (status) => {
+      const badge = badgeFor(status);
+      await chrome.action.setBadgeText({ text: badge.text });
+      await chrome.action.setBadgeBackgroundColor({ color: badge.color });
+      await chrome.action.setBadgeTextColor({ color: '#FFFFFF' });
+      await chrome.action.setTitle({ title: badge.title });
+    },
+  },
+  alarm: {
+    // chrome.alarms wakes the worker even if no page is open (PERMISSIONS_JUSTIFICATION).
+    schedule: (at) => chrome.alarms.create(KITE_EXPIRY_ALARM, { when: at }),
+    clear: async () => {
+      await chrome.alarms.clear(KITE_EXPIRY_ALARM);
+    },
+  },
+});
+// Market-data client (K4-K9). Callers arrive with Phase 5 (instruments, chain); every result
+// feeds the connection state machine: 403 TokenException -> EXPIRED, Kite faults -> ERROR.
+export const kiteRest = createKiteRestClient({
+  http: kiteHttp,
+  rest: KITE_CONFIG.rest,
+  // Review K-1: credentials only while the state machine says a session exists.
+  session: () => kiteConnection.activeSession(),
+  observer: {
+    onError: (error) => {
+      kiteConnection.reportKiteError(error).catch((e: unknown) => {
+        logger.warn('kite: state update failed', { error: e });
+      });
+    },
+    onSuccess: () => {
+      kiteConnection.reportKiteOk().catch((e: unknown) => {
+        logger.warn('kite: state update failed', { error: e });
+      });
+    },
+  },
+});
+
+// Step 4.5: background auto-lock. The vault also checks its deadlines on every use, but without
+// this alarm an idle browser would keep the key in storage.session until the next access.
+const VAULT_AUTOLOCK_ALARM = 'vault.autoLock';
+void chrome.alarms.create(VAULT_AUTOLOCK_ALARM, { periodInMinutes: 1 });
+
+chrome.alarms.onAlarm.addListener((fired) => {
+  if (fired.name === VAULT_AUTOLOCK_ALARM) {
+    vault
+      .autoLock()
+      .then(async (locked) => {
+        if (locked) await kiteConnection.status(); // badge + status bar follow the lock
+      })
+      .catch((error: unknown) => {
+        logger.error('vault: auto-lock alarm failed', { error });
+      });
+    return;
+  }
+  if (fired.name !== KITE_EXPIRY_ALARM) return;
+  kiteConnection.onExpiryAlarm().catch((error: unknown) => {
+    logger.error('kite: expiry alarm failed', { error });
+  });
+});
+// Worker start (browser start, update, wake-up): reconcile once so the badge is right.
+kiteConnection.status().catch((error: unknown) => {
+  logger.warn('kite: initial status failed', { error });
+});
+
 createBusServer({
   registry: kiteMessages,
   self: 'SERVICE_WORKER',
@@ -163,7 +254,7 @@ createBusServer({
     login: createKiteLoginService({
       vault,
       storage,
-      client: createKiteClient({ ...KITE_CONFIG.api, logger: logger.child('kite-api') }),
+      client: kiteClient,
       config: {
         loginUrl: KITE_CONFIG.login.url,
         stateTtlSeconds: KITE_CONFIG.login.stateTtlSeconds,
@@ -171,6 +262,7 @@ createBusServer({
       },
       logger: logger.child('kite-login'),
     }),
+    connection: kiteConnection,
     logger: logger.child('kite'),
   }),
   logger: logger.child('bus'),

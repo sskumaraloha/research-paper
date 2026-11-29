@@ -7,10 +7,16 @@ import { DEFAULT_VAULT_CONFIG, type VaultConfig } from '../../src/core/vault/con
 export const __TEST_ONLY__ = 'OCL_TEST_ONLY_7f3c';
 
 export function testVaultConfig(
-  overrides: Partial<
-    Pick<VaultConfig, 'iterations' | 'minPassphraseLength' | 'autoLock' | 'attempts'>
-  > = {},
+  overrides: Partial<Pick<VaultConfig, 'iterations' | 'minPassphraseLength' | 'attempts'>> & {
+    autoLock?: Partial<VaultConfig['autoLock']>;
+  } = {},
 ): VaultConfig {
   // Deliberately bypasses VaultConfigSchema (keeps the brand of the default) - never in src/.
-  return { ...DEFAULT_VAULT_CONFIG, iterations: 1_000, ...overrides };
+  const { autoLock, ...rest } = overrides;
+  return {
+    ...DEFAULT_VAULT_CONFIG,
+    iterations: 1_000,
+    ...rest,
+    autoLock: { ...DEFAULT_VAULT_CONFIG.autoLock, ...autoLock },
+  };
 }

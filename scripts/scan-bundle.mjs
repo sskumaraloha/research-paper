@@ -22,6 +22,11 @@ const FORBIDDEN = [
   ['Function() constructor', /\bFunction\s*\(/], // with or without `new` (Step 2.7 review)
   ['chrome.storage.sync (DATA_DESIGN 4.3)', /storage\.sync\b|\[\s*['"`]sync['"`]\s*\]/],
   ['Kite order endpoint (A3)', /\/orders\b/], // any /orders path (TEST_STRATEGY 4)
+  // Step 4.6 review: the rest of KITE 5.1's never-called list (A3) and the web-session token (A2).
+  ['Kite GTT endpoint (A3)', /\/gtt\b/],
+  ['Kite portfolio endpoint (A3)', /\/portfolio\b/],
+  ['Kite margins endpoint (A3)', /\/margins\b/],
+  ['Kite web-session enctoken (A2)', /enctoken/i],
   ['mock server host', /\bmock-(?:kite|gemini|backend|basket)/],
   ['source map', /sourceMappingURL=/],
 ];

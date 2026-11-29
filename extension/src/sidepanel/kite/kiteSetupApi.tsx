@@ -23,6 +23,13 @@ export interface KiteSetupDeps {
   copyText: (text: string) => Promise<void>;
   /** chrome.identity.launchWebAuthFlow (interactive): resolves with the final redirect URL. */
   launchWebAuthFlow: (url: string) => Promise<string | undefined>;
+  /**
+   * Step 4.3: calls `onChange` whenever the worker stores a new Kite status (storage.session
+   * 'kite.status' change event = API_CONTRACTS `kite.status.changed`). Returns an unsubscribe.
+   */
+  subscribeStatus?: (onChange: () => void) => () => void;
+  /** Step 4.5: same, for the vault keys (lock/unlock, attempts, settings, meta). */
+  subscribeVault?: (onChange: () => void) => () => void;
 }
 
 const KiteSetupContext = createContext<KiteSetupDeps | null>(null);
@@ -47,5 +54,26 @@ export function chromeKiteSetupDeps(): KiteSetupDeps {
     redirectUrl: () => chrome.identity.getRedirectURL(),
     copyText: (text) => navigator.clipboard.writeText(text),
     launchWebAuthFlow: (url) => chrome.identity.launchWebAuthFlow({ url, interactive: true }),
+    subscribeStatus: (onChange) => {
+      // Only the fact "it changed" is used; the page then asks the worker (kite.status) for the
+      // masked view - the raw record is never rendered.
+      const listener = (changes: Record<string, unknown>, area: string): void => {
+        if (area === 'session' && 'kite.status' in changes) onChange();
+      };
+      chrome.storage.onChanged.addListener(listener);
+      return () => {
+        chrome.storage.onChanged.removeListener(listener);
+      };
+    },
+    subscribeVault: (onChange) => {
+      const keys = ['vault.unlocked', 'vault.meta', 'vault.attempts', 'vault.settings'];
+      const listener = (changes: Record<string, unknown>): void => {
+        if (keys.some((k) => k in changes)) onChange();
+      };
+      chrome.storage.onChanged.addListener(listener);
+      return () => {
+        chrome.storage.onChanged.removeListener(listener);
+      };
+    },
   };
 }

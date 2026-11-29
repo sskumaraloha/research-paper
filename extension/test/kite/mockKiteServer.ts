@@ -1,7 +1,9 @@
-// A local MOCK of the two Kite Connect endpoints used in Step 4.2 (CLAUDE.md: never call real Kite).
+// A local MOCK of the Kite Connect endpoints used in Steps 4.2-4.3 (CLAUDE.md: never call real Kite).
 // Behaviour follows the verified facts (EF-A; pykiteconnect 2f67c46): form POST /session/token with
 // a SHA-256 checksum, GET /user/profile with "Authorization: token key:access", X-Kite-Version: 3,
-// {status, data} / {status:"error", message, error_type} envelopes.
+// {status, data} / {status:"error", message, error_type} envelopes. Step 4.3: DELETE /session/token
+// with api_key + access_token query parameters (EF-A "Logout / invalidation"; pykiteconnect
+// invalidate_access_token), and a 403 TokenException once the token is flushed or invalidated.
 import { createHash } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -20,6 +22,12 @@ export interface MockKite {
   seen: SeenRequest[];
   /** request_tokens the "login" handed out (single use). */
   issueRequestToken(): string;
+  /** Simulates the daily 6 AM flush / logout elsewhere: the access token stops working. */
+  flushSessions(): void;
+  /** The next GET /user/profile answers with this error instead. */
+  failNextProfile(status: number, errorType: string): void;
+  /** Requests are answered with a dropped connection (network failure). */
+  setOffline(offline: boolean): void;
   close(): Promise<void>;
 }
 
@@ -30,7 +38,14 @@ export async function startMockKite(apiKey: string, apiSecret: string): Promise<
   const seen: SeenRequest[] = [];
   const openTokens = new Set<string>();
   let counter = 0;
+  let accessTokenValid = false;
+  let profileFailure: { status: number; type: string } | null = null;
+  let offline = false;
   const server: Server = createServer((req, res) => {
+    if (offline) {
+      req.socket.destroy();
+      return;
+    }
     let body = '';
     req.on('data', (chunk: Buffer) => {
       body += chunk.toString('utf8');
@@ -70,6 +85,7 @@ export async function startMockKite(apiKey: string, apiSecret: string): Promise<
           error(403, 'TokenException', 'Invalid `checksum`.');
           return;
         }
+        accessTokenValid = true;
         send(200, {
           status: 'success',
           data: {
@@ -87,8 +103,27 @@ export async function startMockKite(apiKey: string, apiSecret: string): Promise<
         });
         return;
       }
+      if (req.method === 'DELETE' && path === '/session/token') {
+        const query = new URL(req.url ?? '/', 'http://x').searchParams;
+        if (query.get('api_key') !== apiKey || query.get('access_token') !== MOCK_ACCESS_TOKEN) {
+          error(400, 'InputException', 'Invalid `api_key` or `access_token`.');
+          return;
+        }
+        accessTokenValid = false;
+        send(200, { status: 'success', data: true });
+        return;
+      }
       if (req.method === 'GET' && path === '/user/profile') {
-        if (req.headers.authorization !== `token ${apiKey}:${MOCK_ACCESS_TOKEN}`) {
+        if (profileFailure !== null) {
+          const f = profileFailure;
+          profileFailure = null;
+          error(f.status, f.type, 'Injected failure.');
+          return;
+        }
+        if (
+          !accessTokenValid ||
+          req.headers.authorization !== `token ${apiKey}:${MOCK_ACCESS_TOKEN}`
+        ) {
           error(403, 'TokenException', 'Incorrect `api_key` or `access_token`.');
           return;
         }
@@ -111,6 +146,15 @@ export async function startMockKite(apiKey: string, apiSecret: string): Promise<
       const token = `mockrequesttoken${String(counter).padStart(8, '0')}`;
       openTokens.add(token);
       return token;
+    },
+    flushSessions() {
+      accessTokenValid = false;
+    },
+    failNextProfile(status, errorType) {
+      profileFailure = { status, type: errorType };
+    },
+    setOffline(value) {
+      offline = value;
     },
     close: () =>
       new Promise<void>((resolve) =>

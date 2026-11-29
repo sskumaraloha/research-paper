@@ -19,6 +19,17 @@ export const VaultConfigSchema = z
         .int()
         .min(1)
         .max(7 * 24),
+      /** Step 4.5: idle times the user may pick (minutes) [TA]; the default must be one of them. */
+      idleChoicesMinutes: z
+        .array(
+          z
+            .int()
+            .min(1)
+            .max(24 * 60),
+        )
+        .min(1)
+        .max(12)
+        .default([5, 15, 30, 60, 120, 240]),
     }),
     attempts: z.strictObject({
       free: z.int().min(1).max(100),
@@ -33,6 +44,9 @@ export const VaultConfigSchema = z
         .min(1)
         .max(20),
     }),
+  })
+  .refine((c) => c.autoLock.idleChoicesMinutes.includes(c.autoLock.idleMinutes), {
+    message: 'autoLock.idleMinutes must be one of idleChoicesMinutes',
   })
   .brand<'VaultConfig'>();
 

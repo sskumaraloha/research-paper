@@ -65,8 +65,19 @@ export type VaultSlot = keyof typeof SLOT_SCHEMAS;
 export type SlotValue<S extends VaultSlot> = z.infer<(typeof SLOT_SCHEMAS)[S]>;
 export const VAULT_SLOTS = Object.keys(SLOT_SCHEMAS) as VaultSlot[];
 
+/** storage.local `vault.settings` (Step 4.5): the user's auto-lock choice. No secret. */
+export const VaultSettings = z.strictObject({
+  v: z.literal(1),
+  idleMinutes: z
+    .int()
+    .min(1)
+    .max(24 * 60),
+});
+export type VaultSettings = z.infer<typeof VaultSettings>;
+
 export const VAULT_KEYS = {
   meta: defineStorageKey('local', 'vault.meta', VaultMeta),
+  settings: defineStorageKey('local', 'vault.settings', VaultSettings),
   attempts: defineStorageKey('local', 'vault.attempts', VaultAttempts),
   unlocked: defineStorageKey('session', 'vault.unlocked', VaultUnlocked),
   slots: {

@@ -76,13 +76,16 @@ export function Field({
 
 export function SubmitButton({
   busy,
+  disabled = false,
   children,
 }: {
   busy: boolean;
+  /** Step 4.5: also disabled while e.g. an unlock wait runs. */
+  disabled?: boolean;
   children: ReactNode;
 }): React.JSX.Element {
   return (
-    <button type="submit" disabled={busy} aria-busy={busy}>
+    <button type="submit" disabled={busy || disabled} aria-busy={busy}>
       {busy ? 'Please wait...' : children}
     </button>
   );

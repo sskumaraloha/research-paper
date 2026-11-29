@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { isAppError, KiteApiKey, KiteApiSecret } from '@ocl/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { connectPriceText, KITE_CONFIG, KiteConfigSchema } from '../../src/config/kiteConfig';
+import { createKiteConnectionService, NO_LIVE_DATA_YET } from '../../src/core/kite/kiteConnection';
 import { createKiteSetupHandlers } from '../../src/core/kite/kiteSetupHandlers';
 import { createTypedStorage } from '../../src/core/storage/chromeStorage';
 import { createVaultService } from '../../src/core/vault/vault';
@@ -84,14 +85,26 @@ describe('kite.saveCredentials handler (service worker)', () => {
   function setup() {
     const areas = fakeStorageAreas();
     const log = captureLogger();
-    const vault = createVaultService({
-      storage: createTypedStorage(areas, log.logger),
-      config: testVaultConfig(),
+    const storage = createTypedStorage(areas, log.logger);
+    const vault = createVaultService({ storage, config: testVaultConfig(), logger: log.logger });
+    // Step 4.3: setup also updates the connection status (real service; Kite client must not be used).
+    const connection = createKiteConnectionService({
+      vault,
+      storage,
+      client: {
+        getProfile: () => Promise.reject(new Error('no Kite call during setup')),
+        invalidateToken: () => Promise.reject(new Error('no Kite call during setup')),
+      },
+      config: { expiresAtLocal: '06:00', timeZone: 'Asia/Kolkata', loginStateTtlSeconds: 600 },
       logger: log.logger,
+      liveData: NO_LIVE_DATA_YET,
+      indicator: { show: () => Promise.resolve() },
+      alarm: { schedule: () => Promise.resolve(), clear: () => Promise.resolve() },
     });
     const handlers = createKiteSetupHandlers({
       vault,
       login: {} as unknown as Parameters<typeof createKiteSetupHandlers>[0]['login'], // not used here
+      connection,
       logger: log.logger,
     });
     return { areas, log, vault, handlers };
@@ -102,7 +115,10 @@ describe('kite.saveCredentials handler (service worker)', () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
     const { areas, log, vault, handlers } = setup();
-    expect(await handlers['vault.status']({}, ctx)).toEqual({ exists: false, unlocked: false });
+    expect(await handlers['vault.status']({}, ctx)).toMatchObject({
+      exists: false,
+      unlocked: false,
+    });
 
     await handlers['kite.saveCredentials'](
       { apiKey: API_KEY, apiSecret: API_SECRET, passphrase: PASSPHRASE },
@@ -110,7 +126,7 @@ describe('kite.saveCredentials handler (service worker)', () => {
     );
 
     expect(fetchSpy).not.toHaveBeenCalled(); // nothing left the browser
-    expect(await handlers['vault.status']({}, ctx)).toEqual({ exists: true, unlocked: true });
+    expect(await handlers['vault.status']({}, ctx)).toMatchObject({ exists: true, unlocked: true });
     expect(await vault.getSecret('kite')).toEqual({ apiKey: API_KEY, apiSecret: API_SECRET });
     const stored = JSON.stringify([...areas.local.data.entries(), ...areas.session.data.entries()]);
     expect(stored).not.toContain(API_SECRET);
@@ -151,7 +167,10 @@ describe('kite.saveCredentials handler (service worker)', () => {
         ),
       ),
     ).rejects.toSatisfy((e) => isAppError(e, 'VAULT_WEAK_PASSPHRASE'));
-    expect(await handlers['vault.status']({}, ctx)).toEqual({ exists: false, unlocked: false });
+    expect(await handlers['vault.status']({}, ctx)).toMatchObject({
+      exists: false,
+      unlocked: false,
+    });
   });
 
   it('the bus message carrying the keys is marked sensitive (never logged)', async () => {

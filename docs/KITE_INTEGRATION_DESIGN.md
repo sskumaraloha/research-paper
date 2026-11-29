@@ -201,6 +201,9 @@ the owner to approve whichever fallback is needed, with the A1 wording for F1.
 
 ### 2.3 Unlock, key handling, auto-lock
 
+>**Built in Step 4.5 (ADR-043):** user-chosen idle auto-lock (`vault.settings`), background auto-lock
+>alarm (1 min), vault card (lock now, unlock with the visible attempt limit, change passphrase, wipe-all).
+
 ```
 unlock(passphrase):
   check local rate limit (2.4)                          -> refuse early if waiting
@@ -390,6 +393,11 @@ stateDiagram-v2
   DISCONNECTED --> LOCKED: lock
 ```
 
+>**Built in Step 4.3 (ADR-041)** with the owner's state names: NOT_CONFIGURED (= NO_VAULT or no
+>Kite keys), LOCKED, DISCONNECTED, CONNECTING, CONNECTED, EXPIRED, ERROR. OFFLINE is not a state
+>(network errors keep the state; the offline banner is a UI matrix state). Transition table:
+>`extension/src/core/kite/connectionMachine.ts`.
+
 `LOCKED` with a still-valid `kite.session` is shown as "Connected (vault
 locked)" - data keeps flowing (2.3). The state lives in `storage.session
 'kite.status'` and is broadcast on the message bus (KITE-08).
@@ -420,6 +428,9 @@ On entering `EXPIRED` (one handler, idempotent):
 ## 5. REST client
 
 ### 5.1 Every Kite call the product makes
+
+>**Built in Step 4.4 (ADR-042):** `extension/src/core/kite/rest/` (HTTP core, token buckets, error map,
+>CSV parser, typed client K4-K9). Config: `KITE_CONFIG.rest` in `extension/src/config/kiteConfig.ts`.
 
 All: base `https://api.kite.trade`, header `X-Kite-Version: 3`; authenticated
 calls add `Authorization: token <api_key>:<access_token>` (EF-A "Request

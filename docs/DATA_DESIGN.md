@@ -784,6 +784,7 @@ the vault step (4.1); alternative: keep the key only in offscreen-document memor
 | `ai.settings` | `{v, enabled, killSwitch, caps:{perMinute, perDay, tokensPerDay}, freeTierWarningAckAt, excludeRawPrices}` | No |
 | `ai.usage` | `{v, day:'YYYY-MM-DD', requests, tokens, minuteWindow}` (AI-07) | No |
 | `vault.attempts` | `{v, failures, lastFailureAt, waitUntil}` (wrong-passphrase limit, KITE_INTEGRATION_DESIGN 2.4; added Step 1.4) | No |
+| `vault.settings` | `{v, idleMinutes}` - the user's auto-lock idle choice (one of the config's `idleChoicesMinutes`); removed by wipe-all (added Step 4.5, ADR-043) | No (no secret) |
 
 The owner's blob shape `{v, salt, iv, ct}` is kept, with `iterations` and the
 algorithm name added inside `kdf` (KITE-02 requires the iteration count stored

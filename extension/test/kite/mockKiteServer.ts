@@ -34,7 +34,21 @@ export interface MockKite {
 export const MOCK_USER_ID = 'AB1234';
 export const MOCK_ACCESS_TOKEN = 'mockaccesstoken0123456789abcdef';
 
-export async function startMockKite(apiKey: string, apiSecret: string): Promise<MockKite> {
+export interface MockKiteOptions {
+  /** Fixed port (the instruments e2e build bakes the mock origin in). */
+  port?: number;
+  /** Extra routes (Step 5.1 e2e: instruments dumps). Return undefined to fall through. */
+  extra?: (
+    method: string,
+    path: string,
+  ) => { status: number; body: string | Buffer; headers?: Record<string, string> } | undefined;
+}
+
+export async function startMockKite(
+  apiKey: string,
+  apiSecret: string,
+  options: MockKiteOptions = {},
+): Promise<MockKite> {
   const seen: SeenRequest[] = [];
   const openTokens = new Set<string>();
   let counter = 0;
@@ -133,10 +147,21 @@ export async function startMockKite(apiKey: string, apiSecret: string): Promise<
         });
         return;
       }
+      if (
+        req.headers.authorization === `token ${apiKey}:${MOCK_ACCESS_TOKEN}` &&
+        accessTokenValid
+      ) {
+        const extra = options.extra?.(req.method ?? '', path);
+        if (extra !== undefined) {
+          res.writeHead(extra.status, { 'Content-Type': 'text/csv', ...extra.headers });
+          res.end(extra.body);
+          return;
+        }
+      }
       error(404, 'GeneralException', 'Route not found');
     });
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(options.port ?? 0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   return {
     baseUrl: `http://127.0.0.1:${String(port)}`,

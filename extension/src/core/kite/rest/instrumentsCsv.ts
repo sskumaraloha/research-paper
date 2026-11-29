@@ -34,44 +34,79 @@ export interface InstrumentsParseResult {
   badRows: number;
 }
 
+/**
+ * Incremental RFC 4180 parser (Step 5.1): feed text chunks of any size (a chunk may end inside a
+ * field, a quoted field, a "" escape or a CRLF); complete records come out as soon as they end.
+ * Memory stays at one record, so a large dump is parsed while it downloads.
+ */
+export class CsvStreamParser {
+  private field = '';
+  private record: string[] = [];
+  private quoted = false;
+  /** Inside quotes, a '"' was seen: the next char decides ('""' escape or end of quotes). */
+  private quoteSeen = false;
+  /** A '\r' ended a record: a directly following '\n' belongs to it. */
+  private crSeen = false;
+
+  push(chunk: string, out: string[][] = []): string[][] {
+    for (let i = 0; i < chunk.length; i++) {
+      const c = chunk.charAt(i);
+      if (this.crSeen) {
+        this.crSeen = false;
+        if (c === '\n') continue;
+      }
+      if (this.quoteSeen) {
+        this.quoteSeen = false;
+        if (c === '"') {
+          this.field += '"';
+          continue;
+        }
+        this.quoted = false; // closing quote; c is handled as unquoted below
+      }
+      if (this.quoted) {
+        if (c === '"') this.quoteSeen = true;
+        else this.field += c;
+      } else if (c === '"' && this.field === '') this.quoted = true;
+      else if (c === ',') {
+        this.record.push(this.field);
+        this.field = '';
+      } else if (c === '\n' || c === '\r') {
+        this.crSeen = c === '\r';
+        this.record.push(this.field);
+        this.field = '';
+        if (!(this.record.length === 1 && this.record[0] === '')) out.push(this.record);
+        this.record = [];
+      } else this.field += c;
+    }
+    return out;
+  }
+
+  /** End of input: flushes the last record; an unterminated quote is an error (review K-6). */
+  end(out: string[][] = []): string[][] {
+    if (this.quoteSeen) {
+      this.quoteSeen = false;
+      this.quoted = false;
+    }
+    if (this.quoted) {
+      throw new AppError('KITE_RESPONSE_INVALID', {
+        safeDetails: { reason: 'csv-unterminated-quote' },
+      });
+    }
+    if (this.field !== '' || this.record.length > 0) {
+      this.record.push(this.field);
+      out.push(this.record);
+    }
+    this.field = '';
+    this.record = [];
+    return out;
+  }
+}
+
 /** Splits CSV text into records (handles quoted fields, "" escapes, CRLF/LF, trailing newline). */
 export function parseCsv(text: string): string[][] {
-  const records: string[][] = [];
-  let field = '';
-  let record: string[] = [];
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charAt(i);
-    if (quoted) {
-      if (c === '"') {
-        if (text[i + 1] === '"') {
-          field += '"';
-          i++;
-        } else quoted = false;
-      } else field += c;
-    } else if (c === '"' && field === '') quoted = true;
-    else if (c === ',') {
-      record.push(field);
-      field = '';
-    } else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i++;
-      record.push(field);
-      field = '';
-      if (!(record.length === 1 && record[0] === '')) records.push(record);
-      record = [];
-    } else field += c;
-  }
-  if (quoted) {
-    // Review K-6: an unterminated quote would swallow the rest of the dump into one field.
-    throw new AppError('KITE_RESPONSE_INVALID', {
-      safeDetails: { reason: 'csv-unterminated-quote' },
-    });
-  }
-  if (field !== '' || record.length > 0) {
-    record.push(field);
-    records.push(record);
-  }
-  return records;
+  const parser = new CsvStreamParser();
+  const records = parser.push(text);
+  return parser.end(records);
 }
 
 export function parseInstrumentsCsv(

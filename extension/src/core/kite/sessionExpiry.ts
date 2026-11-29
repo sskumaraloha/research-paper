@@ -90,3 +90,24 @@ export function nextDailyExpiry(loginAt: number, hhmm: string, timeZone: string)
   const sameDay = localToEpoch(p.y, p.mo, p.d, h, mi, timeZone);
   return sameDay > loginAt ? sameDay : localToEpoch(p.y, p.mo, p.d + 1, h, mi, timeZone);
 }
+
+/** 'YYYY-MM-DD' of `epochMs` in `timeZone` (Step 5.1: the instruments trading date). */
+export function localDate(epochMs: number, timeZone: string): string {
+  const p = zonedParts(epochMs, timeZone);
+  return `${String(p.y)}-${String(p.mo).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
+}
+
+/** Epoch ms of local `hhmm` on local date `date` ('YYYY-MM-DD') in `timeZone`. */
+export function epochAtLocal(date: string, hhmm: string, timeZone: string): number {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const t = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(hhmm);
+  if (d === null || t === null) throw new Error(`Invalid date/time: ${date} ${hhmm}`);
+  return localToEpoch(
+    Number(d[1]),
+    Number(d[2]),
+    Number(d[3]),
+    Number(t[1]),
+    Number(t[2]),
+    timeZone,
+  );
+}

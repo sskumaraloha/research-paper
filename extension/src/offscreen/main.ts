@@ -2,12 +2,20 @@
 // worker and can start Web Workers (ADR-005). Later it will hold the Kite WebSocket.
 import {
   addHop,
+  AppError,
+  createLogger,
+  type InstrumentsJob,
+  InstrumentsJobResult,
+  marketMessages,
   OffscreenPingRequest,
   type OffscreenReady,
   PING_VERSION,
   PingReply,
   type WorkerPingRequest,
 } from '@ocl/shared';
+import { createBusClient } from '../core/bus/client';
+import { chromeRuntime } from '../core/bus/runtime';
+import { createBusServer } from '../core/bus/server';
 import { isFromServiceWorker } from '../shared/sender';
 import { withTimeout } from '../shared/withTimeout';
 
@@ -58,3 +66,78 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
 // Ready handshake: tell the service worker the listener above is registered.
 const ready: OffscreenReady = { v: PING_VERSION, type: 'offscreen.ready' };
 void chrome.runtime.sendMessage(ready);
+
+// ---------------------------------------------------------------- instruments (Step 5.1)
+// The service worker sends one exchange at a time; the parse runs in a dedicated Web Worker so this
+// page's main thread - shared with the side panel and popup in the same renderer - stays free (F2).
+const logger = createLogger({ scope: 'offscreen' });
+const progressClient = createBusClient({
+  registry: marketMessages,
+  self: 'OFFSCREEN',
+  runtime: chromeRuntime(),
+  logger: logger.child('bus'),
+});
+
+let running: Promise<unknown> = Promise.resolve();
+
+function runInWorker(job: InstrumentsJob): Promise<InstrumentsJobResult> {
+  return new Promise((resolve, reject) => {
+    const w = new Worker(new URL('../workers/instruments.worker.ts', import.meta.url), {
+      type: 'module',
+      name: 'instruments',
+    });
+    const finish = (): void => {
+      w.terminate(); // frees the worker's memory after every exchange
+    };
+    w.addEventListener('message', (event: MessageEvent<unknown>) => {
+      const data = event.data as { type?: unknown; ok?: unknown; data?: unknown; error?: unknown };
+      if (data.type === 'progress') {
+        const p = event.data as {
+          rows: number;
+          badRows: number;
+          bytes: number;
+          totalBytes: number | null;
+        };
+        // Fire and forget: a lost progress event only delays the bar, never the job.
+        progressClient
+          .request('market.instruments.progress', {
+            jobId: job.jobId,
+            exchange: job.exchange,
+            rows: p.rows,
+            badRows: p.badRows,
+            bytes: p.bytes,
+            totalBytes: p.totalBytes,
+          })
+          .catch(() => undefined);
+        return;
+      }
+      if (data.type !== 'result') return;
+      finish();
+      if (data.ok === true) resolve(InstrumentsJobResult.parse(data.data));
+      else reject(AppError.fromWire(data.error));
+    });
+    w.addEventListener('error', () => {
+      finish();
+      reject(new AppError('INTERNAL', { safeDetails: { reason: 'instruments-worker-crashed' } }));
+    });
+    w.postMessage({ type: 'run', job });
+  });
+}
+
+createBusServer({
+  registry: marketMessages,
+  self: 'OFFSCREEN',
+  runtime: chromeRuntime(),
+  handlers: {
+    // One job at a time (the service worker also sends them one by one).
+    'offscreen.instruments.run': (job) => {
+      const next = running.then(
+        () => runInWorker(job),
+        () => runInWorker(job),
+      );
+      running = next.catch(() => undefined);
+      return next;
+    },
+  },
+  logger: logger.child('bus'),
+});

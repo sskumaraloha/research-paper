@@ -302,13 +302,18 @@ export function createKiteConnectionService(deps: KiteConnectionDeps) {
      * Review K-1: credentials for REST calls ONLY while the state machine says a session exists
      * (CONNECTED / ERROR). Read-only and cheap (no reconcile) - called before every Kite request.
      */
-    activeSession: async (): Promise<{ apiKey: string; accessToken: string } | null> => {
+    activeSession: async (): Promise<{
+      apiKey: string;
+      accessToken: string;
+      /** Identifies the session (review K-5: errors from an older session are ignored). */
+      loginAt: number;
+    } | null> => {
       const record = await storage.get(KITE_STATUS_KEY);
       if (record === undefined || !SESSION_STATES.has(record.state)) return null;
       const session = await storage.get(KITE_SESSION_KEY);
       return session === undefined
         ? null
-        : { apiKey: session.apiKey, accessToken: session.accessToken };
+        : { apiKey: session.apiKey, accessToken: session.accessToken, loginAt: session.loginAt };
     },
 
     status: (): Promise<KiteStatus> =>

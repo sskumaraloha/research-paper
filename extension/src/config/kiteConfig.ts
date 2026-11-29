@@ -54,6 +54,32 @@ export const KiteConfigSchema = z.strictObject({
     checkedOn: z.iso.date(),
   }),
   /**
+   * Step 5.1 - instruments dump (EF-A "Instruments dump", verified 2026-11-28: one gzipped CSV per
+   * exchange via GET /instruments/:exchange, generated once a day, fetch ~08:30 AM recommended).
+   */
+  instruments: z.strictObject({
+    source: z.string().min(1),
+    checkedOn: z.iso.date(),
+    /** Exchanges in product scope (NSE/BSE indices + options, Nifty 50 stocks + options). */
+    exchanges: z
+      .array(z.string().regex(/^[A-Z]{2,6}$/))
+      .min(1)
+      .max(10),
+    /** Daily refresh time (local, session.timeZone) - before it, yesterday's list stays active. */
+    fetchAfterLocal: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    /** Loaded dates kept (active + fallback), DATA_DESIGN 3.7. */
+    keepDays: z.int().min(1).max(10),
+    /** Review K-9: per-exchange byte caps (download and after gunzip). */
+    maxDownloadBytes: z.int().min(1_000_000).max(500_000_000),
+    maxCsvBytes: z.int().min(1_000_000).max(1_000_000_000),
+    /** Rows per IndexedDB write transaction. */
+    batchRows: z.int().min(100).max(20_000),
+    /** Failed/interrupted load: retry alarm (resumes the exchanges not yet done). */
+    retryMinutes: z.int().min(1).max(240),
+    /** A RUNNING job without progress for this long is treated as interrupted. */
+    stallSeconds: z.int().min(30).max(3600),
+  }),
+  /**
    * Step 4.4 - REST client (KITE_INTEGRATION_DESIGN 5.1-5.3). Limits are external facts: each block
    * carries source + checkedOn. A re-check on 2026-11-29 could not reach kite.trade (DNS blocked in
    * the build session); the official clients (pykiteconnect, gokiteconnect, kiteconnectjs) do not
@@ -144,6 +170,20 @@ export const KITE_CONFIG: KiteConfig = KiteConfigSchema.parse({
     timeZone: 'Asia/Kolkata',
     source: 'kite.trade/docs/connect/v3/user (EF-A "Access token expiry")',
     checkedOn: '2026-11-28',
+  },
+  instruments: {
+    // EF-A "Instruments dump" (official page 2026-11-28) + routes re-checked in the official
+    // clients 2026-11-29; exchanges = product scope (KITE_INTEGRATION_DESIGN 9).
+    source: 'kite.trade/docs/connect/v3/market-quotes (Instruments); gokiteconnect connect.go',
+    checkedOn: '2026-11-29',
+    exchanges: ['NSE', 'BSE', 'NFO', 'BFO'],
+    fetchAfterLocal: '08:30',
+    keepDays: 2,
+    maxDownloadBytes: 100_000_000, // [TA] a full exchange dump is a few MB (NOT VERIFIED, measure)
+    maxCsvBytes: 300_000_000, // [TA]
+    batchRows: 2000, // [TA]
+    retryMinutes: 15, // [TA]
+    stallSeconds: 180, // [TA]
   },
   rest: {
     rateLimits: {

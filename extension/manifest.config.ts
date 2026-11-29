@@ -32,8 +32,26 @@ export function resolveApiBaseUrl(mode: string): string {
   return url.origin;
 }
 
+/**
+ * Kite REST origin (Step 5.1). Production: always https://api.kite.trade. A TEST build may point it
+ * at a local mock (OCL_KITE_API_BASE_URL=http://127.0.0.1:<port>) for the real-Chrome loader e2e -
+ * same pattern as OCL_API_BASE_URL (ADR-038); the bundle scan rejects localhost in production.
+ */
+export const KITE_API_ORIGIN = 'https://api.kite.trade';
+export function resolveKiteApiBaseUrl(): string {
+  const raw = process.env['OCL_KITE_API_BASE_URL'] ?? KITE_API_ORIGIN;
+  const url = new URL(raw);
+  const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+  if (url.origin !== KITE_API_ORIGIN && !(url.protocol === 'http:' && local)) {
+    throw new Error(`OCL_KITE_API_BASE_URL must be ${KITE_API_ORIGIN} or a local mock: ${raw}`);
+  }
+  return url.origin;
+}
+
 /** Strict CSP for extension pages. Dev adds the local Vite server for HMR (never in production). */
 function extensionPagesCsp(dev: boolean, apiOrigin: string): string {
+  const kiteOrigin = resolveKiteApiBaseUrl();
+  const kiteMock = kiteOrigin === KITE_API_ORIGIN ? '' : ` ${kiteOrigin}`;
   const devScript = dev ? ' http://localhost:5173' : '';
   const devConnect = dev ? ' ws://localhost:5173 http://localhost:5173' : '';
   const devStyle = dev ? " 'unsafe-inline'" : ''; // Vite injects <style> tags in dev only
@@ -45,7 +63,7 @@ function extensionPagesCsp(dev: boolean, apiOrigin: string): string {
     `style-src 'self'${devStyle}`,
     "img-src 'self' data:",
     "font-src 'self'",
-    `connect-src 'self' https://api.kite.trade wss://ws.kite.trade ${apiOrigin}${devConnect}`,
+    `connect-src 'self' https://api.kite.trade wss://ws.kite.trade ${apiOrigin}${kiteMock}${devConnect}`,
     "base-uri 'none'",
     "form-action 'none'",
     "frame-ancestors 'none'",
@@ -70,6 +88,8 @@ export default defineManifest((env) => {
     host_permissions: [
       'https://api.kite.trade/*',
       `${apiOrigin}/*`, // our backend (account, sync) - PERMISSIONS_JUSTIFICATION
+      // test builds only: the local Kite mock (never set for production builds)
+      ...(resolveKiteApiBaseUrl() === KITE_API_ORIGIN ? [] : [`${resolveKiteApiBaseUrl()}/*`]),
       ...(kiteContentScript ? ['https://kite.zerodha.com/*'] : []),
     ],
     ...(kiteContentScript

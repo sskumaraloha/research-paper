@@ -10,6 +10,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/dist/**',
       '**/dist-dev/**',
+      '**/dist-kite-mock/**', // Step 5.1 mock-Kite test build
       '**/coverage/**',
       '**/test-results/**',
       '**/playwright-report/**',

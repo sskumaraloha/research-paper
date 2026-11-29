@@ -9,10 +9,13 @@ import { chromeKiteSetupDeps, KiteSetupProvider } from './kite/kiteSetupApi';
 import { KiteSection } from './kite/KiteSection';
 import { KiteStatusBar } from './kite/KiteStatusBar';
 import { VaultSection } from './vault/VaultSection';
+import { chromeMarketDeps, MarketProvider } from './market/marketApi';
+import { InstrumentsSection } from './market/InstrumentsSection';
 
 export function App(): React.JSX.Element {
   const request = useMemo(busAccountRequest, []);
   const kiteDeps = useMemo(chromeKiteSetupDeps, []);
+  const marketDeps = useMemo(chromeMarketDeps, []);
   const [wizardOpen, setWizardOpen] = useState(false);
   // Step 3.9 (F6): read the deep link once, then remove the token from the address/history.
   const [initialHash] = useState(() => {
@@ -30,6 +33,12 @@ export function App(): React.JSX.Element {
           <KiteSection onWizard={setWizardOpen} />
           {/* Step 4.5: vault lock/unlock, auto-lock, change passphrase, wipe */}
           {wizardOpen ? null : <VaultSection />}
+          {/* Step 5.1: daily instrument list */}
+          {wizardOpen ? null : (
+            <MarketProvider value={marketDeps}>
+              <InstrumentsSection />
+            </MarketProvider>
+          )}
         </KiteConnectionProvider>
       </KiteSetupProvider>
       {wizardOpen ? null : (

@@ -28,6 +28,10 @@ export interface Reply {
   delayMs?: number;
   /** Drop the connection without an answer (network failure). */
   destroy?: boolean;
+  /** Step 5.1: send the body in pieces of this many bytes (streaming tests). */
+  chunkSize?: number;
+  /** Drop the connection after sending this many body bytes (mid-stream failure). */
+  dropAfterBytes?: number;
 }
 
 export type Responder = (req: SeenMarketRequest) => Reply;
@@ -88,7 +92,27 @@ export async function startMockMarket(): Promise<MockMarket> {
         body = reply.text;
       } else if (reply.bytes !== undefined) body = reply.bytes;
       res.writeHead(reply.status ?? 200, headers);
-      res.end(body);
+      const bytes = typeof body === 'string' ? Buffer.from(body) : Buffer.from(body);
+      if (reply.chunkSize === undefined && reply.dropAfterBytes === undefined) {
+        res.end(bytes);
+        return;
+      }
+      const size = reply.chunkSize ?? 65_536;
+      let at = 0;
+      const next = (): void => {
+        if (reply.dropAfterBytes !== undefined && at >= reply.dropAfterBytes) {
+          req.socket.destroy();
+          return;
+        }
+        if (at >= bytes.length) {
+          res.end();
+          return;
+        }
+        res.write(bytes.subarray(at, at + size));
+        at += size;
+        setImmediate(next);
+      };
+      next();
     };
     if (reply.delayMs === undefined) send();
     else setTimeout(send, reply.delayMs);

@@ -8,9 +8,12 @@ import {
   PingReply,
   PingRequest,
 } from '@ocl/shared';
-import { accountMessages, createLogger, kiteMessages } from '@ocl/shared';
+import { accountMessages, createLogger, kiteMessages, marketMessages } from '@ocl/shared';
 import { createAccountHandlers, createApiClient, createTokenStore } from '../core/api';
 import { chromeRuntime, createBusServer } from '../core/bus';
+import { createBusClient } from '../core/bus/client';
+import { openAppDb } from '../core/idb/appDb';
+import { createInstrumentsLoader } from '../core/market/instrumentsLoader';
 import { KITE_CONFIG } from '../config/kiteConfig';
 import { createKiteClient } from '../core/kite/kiteClient';
 import { createKiteHttp } from '../core/kite/rest/kiteHttp';
@@ -159,8 +162,11 @@ const vault = createVaultService({
 });
 // Step 4.4: ONE HTTP core per browser profile = one set of rate-limit buckets (KITE 5.2) for the
 // session calls (login, check, disconnect) and the market-data client.
+// Kite origin: always https://api.kite.trade in production builds (test builds may point at a
+// local mock - manifest.config.ts resolveKiteApiBaseUrl).
+const KITE_BASE_URL = __OCL_KITE_API_BASE_URL__;
 const kiteHttp = createKiteHttp({
-  baseUrl: KITE_CONFIG.api.baseUrl,
+  baseUrl: KITE_BASE_URL,
   version: KITE_CONFIG.api.version,
   rest: KITE_CONFIG.rest,
   logger: logger.child('kite-api'),
@@ -222,7 +228,86 @@ export const kiteRest = createKiteRestClient({
 const VAULT_AUTOLOCK_ALARM = 'vault.autoLock';
 void chrome.alarms.create(VAULT_AUTOLOCK_ALARM, { periodInMinutes: 1 });
 
+// ---------------------------------------------------------------- instruments (Step 5.1)
+const offscreenClient = createBusClient({
+  registry: marketMessages,
+  self: 'SERVICE_WORKER',
+  runtime: chromeRuntime(),
+  logger: logger.child('bus'),
+});
+const instruments = createInstrumentsLoader({
+  storage,
+  openDb: () => openAppDb(logger.child('idb')),
+  session: () => kiteConnection.activeSession(),
+  reportKiteError: (error) => kiteConnection.reportKiteError(error),
+  acquireToken: async () => {
+    const bucket = kiteHttp.buckets[KITE_CONFIG.rest.rateLimits.endpoints.instruments];
+    await bucket?.acquire();
+  },
+  runExchange: async (job) => {
+    await ensureOffscreen();
+    return offscreenClient.request('offscreen.instruments.run', job);
+  },
+  alarms: {
+    schedule: (name, at) => chrome.alarms.create(name, { when: at }),
+    clear: async (name) => {
+      await chrome.alarms.clear(name);
+    },
+  },
+  config: {
+    baseUrl: KITE_BASE_URL,
+    exchanges: KITE_CONFIG.instruments.exchanges,
+    fetchAfterLocal: KITE_CONFIG.instruments.fetchAfterLocal,
+    timeZone: KITE_CONFIG.session.timeZone,
+    keepDays: KITE_CONFIG.instruments.keepDays,
+    maxDownloadBytes: KITE_CONFIG.instruments.maxDownloadBytes,
+    maxCsvBytes: KITE_CONFIG.instruments.maxCsvBytes,
+    batchRows: KITE_CONFIG.instruments.batchRows,
+    retryMinutes: KITE_CONFIG.instruments.retryMinutes,
+    stallSeconds: KITE_CONFIG.instruments.stallSeconds,
+    timeoutMs: KITE_CONFIG.rest.timeouts.instrumentsMs,
+    columns: KITE_CONFIG.rest.instruments.columns,
+    retry: KITE_CONFIG.rest.retry,
+  },
+  logger: logger.child('instruments'),
+});
+createBusServer({
+  registry: marketMessages,
+  self: 'SERVICE_WORKER',
+  runtime: chromeRuntime(),
+  handlers: {
+    'market.instruments.status': () => instruments.status(),
+    'market.instruments.load': ({ force }) =>
+      instruments.maybeRun({ force: force === true, reason: 'user' }),
+    'market.instruments.progress': async (p) => {
+      await instruments.onProgress(p);
+      return {};
+    },
+  },
+  logger: logger.child('bus'),
+});
+// Kite just connected -> a pending load ("connect Kite first") starts by itself.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'session' || !('kite.status' in changes)) return;
+  const next = changes['kite.status'].newValue as { state?: unknown } | undefined;
+  if (next?.state === 'CONNECTED') {
+    instruments.onKiteConnected().catch((error: unknown) => {
+      logger.warn('instruments: start after connect failed', { error });
+    });
+  }
+});
+// Worker start: load if due (covers browser restarts and missed alarms).
+instruments.maybeRun({ reason: 'startup' }).catch((error: unknown) => {
+  logger.warn('instruments: startup check failed', { error });
+});
+
 chrome.alarms.onAlarm.addListener((fired) => {
+  if (fired.name.startsWith('instruments.')) {
+    instruments.onAlarm(fired.name).catch((error: unknown) => {
+      logger.error('instruments: alarm failed', { error });
+    });
+    return;
+  }
   if (fired.name === VAULT_AUTOLOCK_ALARM) {
     vault
       .autoLock()

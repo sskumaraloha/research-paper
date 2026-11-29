@@ -700,7 +700,7 @@ exactly up to 2^53. zod checks: every array has length N, strikes ascending.
 | key | value |
 |---|---|
 | `instruments.activeDate` | `'YYYY-MM-DD'` the chain builder reads |
-| `instruments.load.<date>` | `{startedAt, completedAt, rowCount, badRows, exchanges[]}` |
+| `instruments.load.<date>` | `{startedAt, completedAt \| null, exchanges: {<EX>: {rows, badRows, skipped: {reason: count}, completedAt, offMainThread}}}` - built Step 5.1; an exchange present here is DONE and skipped when a failed run resumes |
 | `cleanup.lastRunAt` | epoch ms |
 | `quota.lastEstimate` | `{usage, quota, at}` |
 
@@ -758,6 +758,7 @@ changed shape can be migrated on read.
 |---|---|---|---|
 | `vault.unlocked` | `{v, keyB64, unlockedAt, autoLockAt}` - 256-bit AES key derived at unlock `[TA]` | Vault unlock (KITE-02) | Lock, auto-lock, forget, restart |
 | `kite.session` | `{v, accessToken, apiKey, kiteUserId, loginAt}` | Token exchange (KITE-04) | Disconnect, expiry, forget, restart |
+| `instruments.status` | `{status: InstrumentsStatus, job: {id, loginAt, lastProgressAt} \| null}` - loader progress for the UI (Step 5.1) | Instruments loader (SW) | Restart (re-derived from IndexedDB meta) |
 | `kite.status` | `{v, state, since, error?}` (KITE-08 state machine snapshot, rebuilt by the service worker on wake) | Status machine | Restart |
 | `auth.access` | `{v, accessToken, expiresAt}` (backend JWT, ADR-019) | Login/refresh | Logout, restart |
 | `ai.cooldown` | `{v, until, level}` (AI failure cooldown, AI_DESIGN 8.3; added Step 1.6) | AI client | Expiry, restart |
